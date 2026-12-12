@@ -3,10 +3,10 @@
 | Control field | Value |
 |---|---|
 | Document ID | RPN-ICD |
-| Revision | 0.2 |
-| Status | Baseline for review |
-| Date | 2026-11-27 |
-| Companion documents | [RPN-SRS](SRS.md), [RPN-SAD](SAD.md), [RPN-PS](PS.md), [RPN-AFS](AFS.md) |
+| Revision | 0.3 |
+| Status | Draft for review - architecture revision (Controller Hub) |
+| Date | 2026-12-11 |
+| Companion documents | [RPN-SRS](SRS.md), [RPN-SAD](SAD.md), [RPN-PS](PS.md), [RPN-AFS](AFS.md), [RPN-HLP](HLP.md) |
 
 | Revision | Change history |
 |---|---|
@@ -20,6 +20,10 @@
 | 0.1 (2026-11-24) | Player count raised from two to four: adapters emulate up to four ports; memory-accessory storage, GPIO tables and the shared-SPI wait recomputed for four ports; Original Xbox ICD-CAP-011 one USB device interface per emulated port; hub USB hub IC with four downstream ports; ICD-CAP-020 and ICD-VER-022 (multitap) added; ICD-VER-010, 014, 018, 019 and 021 extended to all ports. |
 | 0.1 (2026-11-25) | Obsolete cross-references and legacy-source wording removed from the header and sections 8, 10 and 11; no requirement, value or pass criterion changed. |
 | 0.2 (2026-11-27) | Specification baseline: bus at 8 Mbit/s with ISO3088-class isolated transceivers, 100 ohm termination and hub bias (ICD-NET-001); RJ45 daisy-chain harness with bus supply NET_PWR and pinout (ICD-NET-002); hub USB Type-C power and adapter power from the console (ICD-PWR-001/002); console annexes A to J (`ICD-CON-NES` to `ICD-CON-XBOX`) replace the profile supplements and sections 8.4 and 8.5; accessory FRAM with snapshot region and mirrored bank-select record, flash exception removed (ICD-STO-001); recovery and debug access (ICD-DBG-001); hub resource and power budget (ICD-HUB-001); ICD-CAP-017 withdrawn, ICD-CAP-021 to 024 added; ICD-VER-016 corrected and ICD-VER-023 to 031 added; platform and source registers populated with revisions and retrieval dates (ICD-PLAT-001, ICD-REF-001). |
+| 0.3 (2026-12-11) | Architecture revision, Controller Hub: interface inventory with the hub's application processor and network controller; ICD-USB-001 moved to the application processor; ICD-BT-001 (Bluetooth input), ICD-LINK-001 (hub link) and ICD-UI-001 (touchscreen) added; ICD-PWR-001 made provisional (`SAD-OPEN-004`); ICD-HUB-001 rewritten for the two-processor hub with a provisional network-controller resource table; hub configuration store, recovery and conformance rows scoped to the network controller; ICD-VER-018 and ICD-VER-025 revised, ICD-VER-032 and ICD-VER-033 added; ICD-PLAT-002 (application processor register) and sources R52 and R53 added; RP2350-E12 row no longer names the hub. |
+| 0.3 (2026-12-11) | Project owner decision: hub supply upgraded to a 12 V DC barrel jack or a USB Type-C Power Delivery sink (ICD-PWR-001 rewritten with the load budget in watts; 5 V USB Type-C input without Power Delivery withdrawn); NET_PWR source, ICD-HUB-001 power and protection rows, ICD-QUAL-001 and ICD-VER-025 updated. |
+| 0.3 (2026-12-11) | Project owner answers to the open decisions: 12 V DC barrel-jack supply (ICD-PWR-001, ICD-VER-025); PCIe USB host with four ports and the native USB port as service port; battery-backed real-time clock; touchscreen and recovery button as the only indication and control; hub-link reset line and UART (ICD-LINK-001, ICD-VER-033); external antenna and Wi-Fi disabled (ICD-BT-001); 5-inch Touch Display 2 (ICD-UI-001); hub configuration-store contents (ICD-STO-001); ICD-HUB-001 resource table and ICD-PLAT-002 updated. |
+| 0.3 (2026-12-12) | RPN-HLP (hub link protocol, skeleton) added to the companion documents. |
 
 Classification and normative language follow [RPN-SRS section 1](SRS.md#1-purpose-and-interpretation).
 This ICD is the single electrical authority (`SAD-005`) and holds one annex per
@@ -34,29 +38,41 @@ connected to original hardware (`ICD-QUAL-001`).
 ## 1. Interface inventory
 
 ```text
-Modern devices --ICD-USB-001--> Hub --ICD-NET-001--> Adapter(s)
-                                  shared bus          |
-                                               ICD-CON-001
-                                                     |
-                                             Original console
+USB devices ---ICD-USB-001--+
+Bluetooth -----ICD-BT-001---+--> Hub application processor (CM4) <--ICD-UI-001-- touchscreen
+                                        |
+                                        | ICD-LINK-001 hub link (SPI)
+                                        |
+                                 Hub network controller (RP2350)
+                                        |
+                                        | ICD-NET-001 shared bus
+                                        |
+                                    Adapter(s)
+                                        |
+                                        | ICD-CON-001
+                                        |
+                                 Original console
 
-USB-C charger ----------ICD-PWR-001--> hub power and bus supply NET_PWR
+Hub supply -------------ICD-PWR-001--> hub power and bus supply NET_PWR
 Console supply/sense ---ICD-PWR-002--> adapter console-side power domain
 Adapter local persistent media -------ICD-STO-001
 ```
 
 | Interface ID | Boundary | Authority |
 |---|---|---|
-| ICD-USB-001 | Input device to hub | USB host hardware, power and input-report acquisition; native host behind a hub IC (`SAD-020`), see `ICD-PWR-001` and `ICD-HUB-001` |
+| ICD-USB-001 | USB input device to hub | USB host controller on the application processor's PCIe lane, four ports (`SAD-059`), see `ICD-PWR-001` and `ICD-HUB-001` |
+| ICD-BT-001 | Bluetooth input device to hub | Bluetooth Classic and BLE through the application processor's radio (`SAD-060`, section 9.2) |
+| ICD-LINK-001 | Hub application processor to hub network controller | Hub link electrical boundary (section 9.1); its protocol is not part of RPN-PS (`SAD-LINK-001`) |
+| ICD-UI-001 | Hub touchscreen | Display and touch connection to the application processor (section 9.3) |
 | ICD-NET-001 | Hub/adapter shared bus | RS-485 electrical profile at 8 Mbit/s; RPN-PS owns UART framing and transactions |
 | ICD-NET-002 | Network harness and connector | RJ45 daisy chain, pinout, cable, bus supply and limits |
-| ICD-PWR-001 | Hub power | USB Type-C input, hub budget, bus supply NET_PWR and downstream VBUS |
+| ICD-PWR-001 | Hub power | Hub supply input (provisional), hub budget, bus supply NET_PWR and downstream VBUS |
 | ICD-PWR-002 | Adapter power and console sensing | Console-side power domain fed from the console, sensing and protection |
 | ICD-CON-001 | Adapter to console ports | Console profile contract; one annex per console (`ICD-CON-NES` to `ICD-CON-XBOX`) |
 | ICD-CAP-001..024 | Console electrical capability baseline | Common capabilities and sizing (section 8) |
-| ICD-HUB-001 | Hub electrical baseline | Hub USB, power, bus, display, controls and resource budget (section 9) |
-| ICD-VER-001..031 | Verification entries | Pass criteria for the capabilities and interfaces above (section 10) |
-| ICD-PLAT-001, ICD-REF-001 | Platform and source registers | RP2350 datasheet/errata register and source register (section 11) |
+| ICD-HUB-001 | Hub electrical baseline | Application processor, network controller, USB, power, bus, display, controls and resource budget (section 9) |
+| ICD-VER-001..033 | Verification entries | Pass criteria for the capabilities and interfaces above (section 10) |
+| ICD-PLAT-001, ICD-PLAT-002, ICD-REF-001 | Platform and source registers | RP2350 datasheet/errata register, application-processor register and source register (section 11) |
 | ICD-STO-001 | Adapter persistent storage | Accessory FRAM and node configuration store |
 | ICD-DBG-001 | Local recovery/debug | SWD connector, recovery input and debug policy |
 
@@ -66,8 +82,9 @@ slots of the multitap that its annex emulates (`SRS-SYS-010`). One MCU need not
 service every four-port combination; the resource tables decide, and some
 profiles use the RP2350B (`SAD-018`). Adapter internals may contain multiple MCUs,
 translators, connectors and isolated domains under one network endpoint
-(`SAD-ADAPT-001`). Console and hub processors are RP2350 family parts
-(`SRS-HW-005`).
+(`SAD-ADAPT-001`). Adapter processors and the hub's network controller are RP2350
+family parts (`SRS-HW-005`); the hub's application processor is a Raspberry Pi CM4
+(`SAD-055`, `ICD-PLAT-002`).
 
 ## 2. ICD-NET-001: physical layer
 
@@ -125,7 +142,7 @@ only with every node and the hub powered off (`SRS-ENV-004`).
 |---|---|
 | Cable | Shielded Cat5e or better twisted-pair patch cable, 100 ohm +/-15 % (`ICD-REF-001` R44), 24 AWG or heavier |
 | Stub | The track from the through-wired pair to the transceiver pins shall not exceed 50 mm: at about 0.2 m/ns its round trip is 0.5 ns, under one tenth of the transceiver's minimum 5 ns transition time (`ICD-NET-001`) |
-| NET_PWR | Generated by the hub from its USB-C input through an isolated converter (`ICD-PWR-001`): 5.2 V +/-2 % at the hub connector, current-limited at 450 mA and short-circuit protected. Load: eleven transceiver bus sides at most 20 mA each idle plus one active driver at most 70 mA, plus the 4.4 mA bias: 294 mA (65 % of the limit). With the whole 450 mA at the far end of a 5 m trunk, the loop resistance (two 24 AWG conductors per rail, 0.095 ohm/m each, plus 0.2 ohm for connectors) is 0.675 ohm and the drop 0.30 V, leaving at least 4.79 V, inside the 4.5 to 5.5 V transceiver range (`ICD-VER-024`) |
+| NET_PWR | Generated by the hub from its supply input through an isolated converter (`ICD-PWR-001`): 5.2 V +/-2 % at the hub connector, current-limited at 450 mA and short-circuit protected. Load: eleven transceiver bus sides at most 20 mA each idle plus one active driver at most 70 mA, plus the 4.4 mA bias: 294 mA (65 % of the limit). With the whole 450 mA at the far end of a 5 m trunk, the loop resistance (two 24 AWG conductors per rail, 0.095 ohm/m each, plus 0.2 ohm for connectors) is 0.675 ohm and the drop 0.30 V, leaving at least 4.79 V, inside the 4.5 to 5.5 V transceiver range (`ICD-VER-024`) |
 | NET_REF | Bus-side return only; never connected to a console ground, an adapter console-side ground or the hub logic ground (`ICD-VER-030`) |
 | Common-mode offset | All bus sides share NET_REF, so the common-mode voltage at every receiver stays within the transceiver's -7 to +12 V range; a part with a narrower range shall not be used |
 | Shield | Bonded to the hub enclosure ground only; at each adapter coupled to its enclosure through a capacitor (10 nF, rated at least 100 V) with no DC path |
@@ -138,33 +155,37 @@ only with every node and the hub powered off (`SRS-ENV-004`).
 
 ### ICD-PWR-001: hub power
 
-The hub is powered through a USB Type-C receptacle as a 5 V sink without USB Power
-Delivery (`SRS-HW-007`, `ICD-REF-001` R47). It presents Rd = 5.1 kohm +/-10 % on
-each CC pin, reads the source's current advertisement from the CC voltage and
-draws up to 3.0 A only while the 3.0 A advertisement is present; it re-reads CC
-continuously and reduces its load within 60 ms when the advertisement drops.
+The hub is powered from an external 12 V DC supply through a barrel jack (`SRS-HW-007`,
+`SAD-049`). The 5 V USB Type-C input of revision 0.2 is withdrawn: its 3.0 A budget does
+not cover the application processor and the touchscreen. The supply rating, the
+barrel-jack type and the internal conversion are open (`SAD-OPEN-004`) and follow the
+power measurement `SAD-PROTO-007`.
 
-| Load (worst case, 5 V input) | Current |
-|---|---:|
-| Four downstream VBUS ports at 500 mA | 2.00 A |
-| MCU, USB hub IC, configuration store and controls | 0.15 A |
-| Colour display with backlight | 0.15 A |
-| NET_PWR converter input (450 mA at 5.2 V, 75 % efficiency) | 0.62 A |
-| **Total** | **2.92 A** |
+| Property | Requirement |
+|---|---|
+| Input | 12 V DC barrel jack fed from a certified external supply (`SRS-ENV-001`); connector type and polarity marked on the enclosure |
+| Protection | Reverse-polarity and overvoltage protection at the input; overcurrent protection |
+| Rating | Covers the worst-case load below; value open (`SAD-OPEN-004`) |
 
-The worst case stays within the 3.0 A advertisement. With a 1.5 A advertisement
-the hub powers at most one downstream port (0.58 A remains for VBUS) and shows a
-supply warning; with the default USB advertisement it powers no downstream port and
-keeps the bus unpowered. USB host VBUS is switched and current-limited per port,
-with overcurrent detection and no reverse feed into the USB-C input. Host-port count
-is not the same as USB device count: hubs, device speeds and report rates are
-qualified by `ICD-VER-018`. A USB device that needs more than 500 mA, such as a
-force-feedback wheel, uses its own supply.
+Worst-case load, expressed as power until the internal conversion is chosen:
 
-The RP2350 has one native full-speed USB 1.1 controller (`ICD-PLAT-001`). The hub
-uses it as the USB host behind a **USB hub IC** with four downstream ports
-(`SAD-020`); a software (PIO) USB host is not used. The hub resource budget is in
-`ICD-HUB-001`.
+| Load | Power | Status |
+|---|---:|---|
+| Four downstream VBUS ports at 500 mA, 5 V | 10.0 W | Four ports (`SAD-059`) |
+| NET_PWR converter input (450 mA at 5.2 V, 75 % efficiency) | 3.1 W | Unchanged |
+| Application processor (CM4, Bluetooth active, Wi-Fi disabled) | to be established | From `ICD-PLAT-002` and measurement (`SAD-PROTO-007`) |
+| Touchscreen (Touch Display 2, 5-inch) | to be established | From `ICD-REF-001` R53 and measurement |
+| Network controller, configuration store, PCIe USB host controller, real-time clock, link components | to be established | |
+| Internal conversion losses | to be established | Depend on the conversion chosen |
+| **Total** | **open** | Sets the supply rating |
+
+USB host VBUS is switched and current-limited per port, with overcurrent detection and
+no reverse feed into the supply input. Host-port count is not the same as USB device
+count: hubs, device speeds and report rates are qualified by `ICD-VER-018`. A USB device
+that needs more than 500 mA, such as a force-feedback wheel, uses its own supply.
+
+The USB host is on the application processor (`SAD-059`); the RP2350's USB controller
+is not used by the hub. The hub baseline is in `ICD-HUB-001`.
 
 ### ICD-PWR-002: adapter power and console sensing
 
@@ -320,14 +341,17 @@ Every node has a configuration store on its I2C bus, shared with the adapter dis
 program execution. It holds two copies of each record (address record, configuration
 blob up to 4096 bytes, user options, accessory identities), each with a sequence
 number and a CRC-32C; a write alternates copies so a power loss leaves the previous
-valid copy. Capacity at least 16 KiB on an adapter and at least 32 KiB on the hub
-(roster, assignments, approvals, remappings and calibrations: about 9 KiB, doubled).
+valid copy. Capacity at least 16 KiB on an adapter. On the hub the store belongs to the
+network controller and holds the roster, the automatic-selection setting and the
+network controller's own configuration (`SAD-068`); the revision 0.2 minimum of 32 KiB
+is kept. The application processor's persisted data is on its eMMC (`SRS-CFG-003`).
 An EEPROM page write completes within 10 ms, inside the ASSIGN completion window of
 `PS-DISCOVERY`.
 
 ### ICD-DBG-001: recovery and debug access
 
-Every node (each processor of a multi-processor adapter) provides:
+Every RPN Core node (each processor of a multi-processor adapter, and the hub's network
+controller) provides:
 
 - a three-pin SWD connector (SWDIO, SWCLK, GND) on a 2.54 mm header or a Tag-Connect
   footprint, reaching the RP2350's dedicated SWD pins; debug stays enabled in
@@ -354,12 +378,12 @@ An adapter, hub or harness conforms when the following evidence exists:
 |---|---|---|
 | Bus components | Datasheets against `ICD-NET-001`, loading and bias calculation, oscilloscope eye, edge and mark/space polarity (`ICD-VER-017`, `ICD-VER-020`, `ICD-VER-031`) | SRS-NET-003, SRS-HW-003 |
 | Harness | Connector, pinout and cable per `ICD-NET-002`; bus supply, overvoltage and isolation tests (`ICD-VER-024`, `ICD-VER-027`, `ICD-VER-030`) | SRS-NET-013, SRS-ENV-004 |
-| Power | Hub and adapter budgets, USB Type-C behaviour, backfeed tests (`ICD-VER-011`, `ICD-VER-025`, `ICD-VER-026`) | SRS-HW-002..004, SRS-HW-007..008 |
+| Power | Hub and adapter budgets, hub supply-input behaviour, backfeed tests (`ICD-VER-011`, `ICD-VER-025`, `ICD-VER-026`) | SRS-HW-002..004, SRS-HW-007..008 |
 | Console annex | Every secondary-flagged value of the annex established by measurement and recorded as measured; all-port traces; safe idle and power transitions | SRS-SYS-005, SRS-PERF-003 |
 | Timing and resources | Console load plus full bus, USB and storage activity, watchdog injection; resource table within the 70 % margin | SRS-IN-009, SRS-HW-004, SRS-PERF-006 |
 | Platform | `ICD-PLAT-001` errata mitigations applied; no console-facing signal relying on MCU 5 V tolerance or internal pulls | SRS-HW-005, SRS-HW-006 |
 | Capability verification | `ICD-VER-001..031` executed with their pass criteria | SRS-HW-002..010, SRS-OWN-013 |
-| Hub | `ICD-HUB-001` budget confirmed by `ICD-VER-018`, `ICD-VER-019` and `ICD-VER-025` | SRS-HW-004, SRS-UI-001 |
+| Hub | `ICD-HUB-001` baseline confirmed by `ICD-VER-018`, `ICD-VER-019`, `ICD-VER-025`, `ICD-VER-032` and `ICD-VER-033` | SRS-HW-004, SRS-HW-005, SRS-UI-001, SRS-LINK-001..007, SRS-REL-003 |
 
 ## 8. ICD-CAP: console electrical capability baseline
 
@@ -450,27 +474,90 @@ Annex J assigns to it.
 
 ## 9. ICD-HUB-001: hub electrical baseline
 
-| Item | Requirement |
-|---|---|
-| Processor | One RP2350A (`SRS-HW-005`), stacked-flash variant RP2354A preferred (`SAD-018`); clk_sys 150 MHz, which also satisfies the erratum E12 rule (`ICD-PLAT-001`) |
-| USB host | Native full-speed controller behind a USB hub IC with four downstream ports; per-port switched VBUS with 500 mA current limit and overcurrent detection; up to four HID devices (an interrupt IN endpoint each, plus an interrupt OUT endpoint where a device takes output reports) and the hub IC's status endpoint, at most 9 of the host controller's 15 hardware-polled interrupt endpoints; a USB flash drive (bulk endpoints) on any free downstream port: for every operation while no owner is armed, and for live export also while an owner is armed, at the lowest USB priority (`SRS-CFG-004`) |
-| Power input | USB Type-C sink per `ICD-PWR-001` |
-| Bus | Isolated transceiver per `ICD-NET-001`, bus side on NET_PWR; termination always fitted (the hub is a trunk end); bias network; NET_PWR source per `ICD-NET-002` |
-| Display | Colour graphic LCD of at least 320 x 240 pixels on SPI (SCK, MOSI, CS, DC), 16-bit colour, drawn from line buffers (two 320 x 16 pixel buffers, 20 KiB) at 37.5 MHz SPI; a full frame takes about 33 ms |
-| Controls | Four buttons (up, down, select, back) and the recovery button (`ICD-DBG-001`); no indicator LEDs: all indication is on the display (`SRS-UI-001`) |
-| Configuration store | I2C FRAM or EEPROM, at least 32 KiB (`ICD-STO-001`) |
-| Protection | ESD at level 3 on USB, bus and USB-C connectors (`ICD-CAP-008`); overcurrent protection on the USB-C input; the USB-C connector is polarity-keyed, so no reverse-polarity element is needed |
+The hub has two processors joined by the hub link (`SAD-COMP-HUB`). Each row is marked
+**E** (established decision), **P** (proposed, `SAD-PRP-*`) or **O** (open,
+`SAD-OPEN-*`).
 
-Hub resource budget (RP2350A; 70 % margin rule):
+Application processor:
+
+| Item | Requirement | Status |
+|---|---|---|
+| Module | Raspberry Pi Compute Module 4: 1 GB RAM, 8 GB eMMC, Wi-Fi and Bluetooth 5.0 with BLE (`SAD-055`, `ICD-PLAT-002`), mounted on the hub board through its two board-to-board connectors | E |
+| USB host | USB host controller on the CM4's PCIe Gen 2 x1 lane with four downstream ports for USB input devices and the USB flash drive; per-port switched VBUS with 500 mA current limit and overcurrent detection; the controller part is open | E (`SAD-059`), O (`SAD-OPEN-003`, part) |
+| Service port | The CM4's native USB 2.0 port, used only for eMMC provisioning and recovery through the module's USB boot mode (`SAD-069`), not for input devices; its access from outside the enclosure is open | E; O (`SAD-OPEN-021`) |
+| Radio | On-module Wi-Fi and Bluetooth (section 9.2) | E |
+| Display and touch | Section 9.3 | E |
+| Hub link | Section 9.1 | P |
+| Time source | Battery-backed real-time clock read by the application processor (`SAD-071`) | E |
+
+Network controller:
+
+| Item | Requirement | Status |
+|---|---|---|
+| Processor | RP2350A (`SRS-HW-005`), stacked-flash variant RP2354A preferred (`SAD-018`); clk_sys and clk_peri 150 MHz | E (family), P (`SAD-PRP-008`, part) |
+| Bus | Isolated transceiver per `ICD-NET-001`, bus side on NET_PWR; termination always fitted (the hub is a trunk end); bias network; NET_PWR source per `ICD-NET-002` | E (unchanged) |
+| Configuration store | I2C FRAM or EEPROM (`ICD-STO-001`) | E |
+| Recovery and debug | SWD and recovery input per `ICD-DBG-001` | E |
+| Hub link | SPI slave with DMA and the data-ready output (section 9.1) | P |
+
+Whole hub:
+
+| Item | Requirement | Status |
+|---|---|---|
+| Power input | 12 V DC barrel jack (`ICD-PWR-001`); rating open | E, O (`SAD-OPEN-004`) |
+| Controls and indication | Touchscreen (`SRS-UI-001`) and the network controller's recovery button (`ICD-DBG-001`); no other buttons and no status indicators (`SAD-072`) | E |
+| Protection | ESD at level 3 on USB, bus and power connectors (`ICD-CAP-008`); overcurrent, reverse-polarity and overvoltage protection on the barrel-jack input | E |
+| Enclosure, thermal and antenna | External Wi-Fi/Bluetooth antenna (section 9.2); enclosure, thermal design, display mounting and antenna placement open | E, O (`SAD-OPEN-021`) |
+
+Provisional network-controller resource table (RP2350A; 70 % margin rule; to be
+confirmed by the network-controller prototype):
 
 | Resource | Use | Used / available | Share |
 |---|---|---:|---:|
-| GPIO | Bus UART TX, RX, DE (3); LCD SCK, MOSI, CS, DC (4); four buttons (4); recovery (1); I2C SDA, SCL (2); USB hub IC reset (1); NET_PWR enable and fault (2); CC1 and CC2 sense on two ADC-capable pins (2) | 19 / 30 | 63 % |
-| PIO state machines | none | 0 / 12 | 0 % |
-| DMA channels | UART RX and TX (2), LCD SPI TX (1), I2C (2) | 5 / 16 | 31 % |
-| USB controller | Host | 1 / 1 | (sole function) |
-| Interrupt endpoints | Four devices, IN and OUT, plus hub status | 9 / 15 | 60 % |
-| SRAM | USB host stack and HID parsers 64 KiB, display line buffers 20 KiB, FAT filesystem and file buffers 16 KiB, bus buffers 4 KiB, configuration and UI state 32 KiB | 136 / 520 KiB | 26 % |
+| GPIO | Bus UART TX, RX, DE (3); hub-link SPI SCK, RX, TX, CS (4); data-ready (1); hub-link UART TX, RX (2); recovery (1); I2C SDA, SCL (2); NET_PWR enable and fault (2). The hub-link reset drives the RUN pin, which is not a GPIO | 15 / 30 | 50 % |
+| PIO state machines | None (unless a PIO link slave is chosen, `SAD-OPEN-010`) | 0 / 12 | 0 % |
+| DMA channels | UART RX and TX (2), hub-link SPI RX and TX (2), I2C (2) | 6 / 16 | 38 % |
+| USB controller | Not used | 0 / 1 | 0 % |
+| SRAM | Bus buffers, hub-link buffers, controller states, roster, scheduler and ownership state; to be established. The revision 0.2 hub figure (136 KiB) included the USB host stack, HID parsers, display buffers and file system, none of which remain on this processor | open / 520 KiB | - |
+
+Supply sensing pins, if the network controller senses the supply input (for example a
+supply-good signal), are added when `SAD-OPEN-004` is closed; each adds one GPIO (two
+give 17 / 30, 57 %). Both PL011 UARTs are in use: one for the bus, one for the hub link.
+
+### 9.1 ICD-LINK-001: hub link
+
+The electrical boundary between the application processor and the network controller.
+Its protocol is `SAD-LINK-001`, not RPN-PS.
+
+| Property | Requirement | Status |
+|---|---|---|
+| Signalling | 3.3 V CMOS on both sides | E |
+| Physical layer | SPI; application processor master, network controller slave | P (`SAD-PRP-003`) |
+| Signals | SCK, MOSI and CS from the application processor; MISO and DATA_READY from the network controller; DATA_READY drives an interrupt-capable GPIO input of the application processor and requests a transfer. NC_RESET from the application processor to the network controller's RUN input, through an external open-drain driver that is off while the application processor is unpowered, with the pull-up on the network-controller side, so an unpowered, resetting or booting application processor never holds the network controller in reset. A UART pair (TX, RX) between the application processor and the network controller's second PL011; its purpose is open. Boot select and SWD of the network controller are not connected to the application processor | P (SPI, data-ready); E (reset, UART); O (`SAD-OPEN-010`) |
+| Clock | About 8 MHz initially; final value from `SAD-PROTO-004` | P |
+| Network-controller side | Hardware SPI controller (PL022) in slave mode, receive and transmit by DMA | P |
+| Slave-mode limits | In slave mode the PL022 needs clk_peri at least 12 times SCK: at 150 MHz SCK is at most 12.5 MHz, so 8 MHz leaves 36 % margin. In the Motorola frame format with CPHA = 0 the PL022 slave treats chip-select deassertion as the boundary of each data word, which constrains multi-byte framing; CPHA = 1, a framing that tolerates it, or a PIO-based slave are the alternatives. Both facts are to be confirmed against `ICD-REF-001` R1 | P; O (`SAD-OPEN-010`) |
+| Topology and ground | Point-to-point on the hub board; both processors share the hub logic ground; no isolation on the link. The bus isolation of `ICD-NET-001` remains at the network controller's transceiver | P |
+| Power states | With either side unpowered, in reset or booting, no link signal back-powers the other side (below 100 uA) and no idle or floating level starts a transfer: lines whose floating state could do so have external resistors defining their idle level; the network controller keeps its link pins as inputs until its link endpoint is initialised | E (`SRS-REL-003`); verified by `ICD-VER-033` |
+| Signal integrity | Trace lengths, series termination and timing margin for the chosen clock are fixed in the hub layout and verified by `ICD-VER-032` | O until the clock is confirmed |
+
+### 9.2 ICD-BT-001: Bluetooth input
+
+| Property | Requirement | Status |
+|---|---|---|
+| Radio | The CM4's on-module radio: Wi-Fi 802.11 b/g/n/ac at 2.4 and 5 GHz, Bluetooth 5.0 with BLE (`ICD-REF-001` R52) | E |
+| Profiles | Bluetooth Classic HID and Bluetooth LE HID over GATT (`SAD-060`) | E |
+| Antenna | External antenna through the module's antenna switch, selected in the module's configuration | E; placement O (`SAD-OPEN-021`) |
+| Coexistence | Wi-Fi is disabled (`SAD-055`), so Bluetooth does not share the radio with Wi-Fi traffic | E |
+| Compliance | No emissions or certification claim (`SRS-ENV-001`) | E |
+
+### 9.3 ICD-UI-001: touchscreen
+
+| Property | Requirement | Status |
+|---|---|---|
+| Panel | Raspberry Pi Touch Display 2, 5-inch variant (`ICD-REF-001` R53): 720 x 1280 pixels, capacitive multi-touch | E (`SAD-061`) |
+| Connection | Ribbon cable to one of the CM4's two MIPI DSI ports; 5 V power from the hub (`ICD-PWR-001`) | E |
+| Independence | A display or touch failure, or a disconnected panel, does not affect controller operation (`SRS-UI-008`) | E |
 
 ## 10. ICD-VER: verification entries
 
@@ -496,20 +583,22 @@ adapter under test.
 | ICD-VER-015 | ICD-CAP-006, 007 | Unpowered MCU with powered console | Each channel stays high-impedance and no console-observed level change beyond the annex limit, on RP2350 stepping A4 (`ICD-PLAT-001`) |
 | ICD-VER-016 | SRS-OWN-013 | Neutralisation visible at the console | Measured from the adapter's internal inhibit instant to neutral state at the console connector, for both the REVOKE path and the lease-expiry path, including an in-flight transaction: at most the declared `neutralisation_bound_us` and at most 1 ms |
 | ICD-VER-017 | SRS-NET-010, ICD-NET-001 | Baud error, polarity and sampling margin | Measured per-node baud error within +/-0.5 %; NET_P/NET_N polarity confirmed with a known pattern; sampling margin positive with isolator and transceiver distortion; no framing errors in 10 minutes at full cadence |
-| ICD-VER-018 | ICD-USB-001, SAD-020 | Hub four-device acceptance | Four HID devices, at least one low-speed and one full-speed, enumerate through the hub IC, report at their descriptor intervals for 10 minutes with no missed report (no sequence gap over twice the interval) and no enumeration loss when a device is connected or removed; unplugging and reconnecting one device does not disturb the reports of the others |
+| ICD-VER-018 | ICD-USB-001, SAD-059 | Hub four-device acceptance | Four HID devices, at least one low-speed and one full-speed, enumerate through the PCIe USB host controller (`SAD-059`), report at their descriptor intervals for 10 minutes with no missed report (no sequence gap over twice the interval) and no enumeration loss when a device is connected or removed, with a USB flash drive attached; unplugging and reconnecting one device does not disturb the reports of the others. Bluetooth devices are verified by `SRS-V-018` |
 | ICD-VER-019 | ICD-HUB-001 | Hub VBUS limiting | Each downstream port limits and reports overcurrent at 500 mA and recovers without disturbing the other ports |
 | ICD-VER-020 | ICD-NET-001, PS-TIMING | Isolated bus delays at 8 Mbit/s | Isolator propagation plus driver enable/disable delay fit the 10 us disable allowance and the 20 us earliest-response gap with margin, and pulse-width distortion leaves a positive sampling margin on a 125 ns bit |
 | ICD-VER-021 | ICD-CAP-018, 019, ICD-STO-001 | Memory accessory per port | The console formats, saves, loads and copies an accessory of the declared capacity from all emulated ports at the same time; an inactive console reads its own accessory; every FRAM read and write meets the console's response limit at the worst-case wait including a snapshot copy; power removed during a block write and during a bank-select write leaves a valid old or new image (a torn block is absorbed as the annex states); the endurance figure and transfer times meet the resource table |
 | ICD-VER-022 | ICD-CAP-020, SRS-SYS-010 | Multitap emulation | With the annex's tap model, the console detects the tap, reads every slot independently and shows the idle identity on a slot without an active device; a game that supports the tap runs with four players; neutral state after an inhibit is visible within the declared `neutralisation_bound_us` across a full tap read; the extra channels meet the annex's dynamics |
 | ICD-VER-023 | ICD-DBG-001, SRS-HW-010 | Recovery | With a deliberately corrupted application image the node held in recovery enables no console-facing output, answers only HELLO, STATUS (state RECOVERY), DIAGNOSTICS and RESET, is restored over SWD and returns to INHIBITED at its persisted address |
 | ICD-VER-024 | ICD-NET-002, SRS-NET-013 | Bus supply | With 10 adapters on a 5 m trunk and the farthest node transmitting, NET_PWR at every node within 4.5 to 5.5 V; a short on NET_PWR limits at 450 mA and recovers |
-| ICD-VER-025 | ICD-PWR-001, SRS-HW-007 | Hub USB Type-C power | The hub draws no more than the advertised current at the 3.0 A, 1.5 A and default advertisements, powers the downstream ports as `ICD-PWR-001` states and reduces its load within 60 ms of an advertisement drop |
+| ICD-VER-025 | ICD-PWR-001, SRS-HW-007 | Hub power | With every load of `ICD-PWR-001` at its worst case and the supply at the lowest voltage of its specified tolerance, the input current stays within the rating set under `SAD-OPEN-004`; reverse polarity and the overvoltage limit applied at the barrel jack cause no damage and the hub works afterwards |
 | ICD-VER-026 | ICD-CAP-016, ICD-PWR-002, SRS-HW-008 | Adapter power from the console | The console-side load stays within 70 % of the supply capacity established for the port or pass-through source; reverse polarity on an unkeyed input causes no damage; no current flows back into the console with the console off |
 | ICD-VER-027 | ICD-NET-002, SRS-ENV-004 | RJ45 overvoltage | 57 V DC applied between every pair of RJ45 pins for 60 s causes no damage; the node works afterwards |
 | ICD-VER-028 | ICD-CAP-021, 022, 024 | Adapter display, configuration store and status LEDs | Display refresh (including four VMU screens at 10 frames per second) and configuration-store writes during maximum console load cause no console timing violation; power removed during a store write leaves the previous valid record; the status LEDs show the node state and blink each fault value 1 to 6 as that many pulses |
 | ICD-VER-029 | PS-DISCOVERY, ICD-NET-001 | Enumeration presence signal | With 10 unassigned nodes answering one ENUMERATE at once, the bus shows one continuous space level, no driver current above the transceiver's normal drive current and a break detected by the hub; no node answers with a frame |
 | ICD-VER-030 | ICD-NET-001, ICD-PWR-002 | Galvanic isolation | DC resistance between NET_REF and each console-side ground and the hub logic ground at least 10 Mohm at 50 V; two adapters on consoles with different ground potentials (1 V apart) work without bus errors |
 | ICD-VER-031 | ICD-NET-001 | Termination and idle bias | With both terminations, idle differential voltage at least 0.2 V at every node; with every node transmitting in turn, differential voltage at the farthest receiver at least 1.5 V |
+| ICD-VER-032 | ICD-LINK-001 | Hub-link signal integrity and timing | At the chosen clock, with the application processor under full CPU, USB, radio and display load and the network controller at full bus cadence: every link signal meets the input timing of both processors with positive margin; 10 minutes of continuous maximum-rate traffic with every integrity-check failure counted; the acceptable detected-error rate is set under `SAD-OPEN-009` |
+| ICD-VER-033 | ICD-LINK-001, SRS-REL-003 | Network controller independent of the application processor | With the application processor held in reset, rebooting, hung, and unpowered where the hub design allows it: the network controller keeps the 1 ms bus cadence and status scanning with no bus framing error, accepts no spurious link transfer, and current through any link signal into an unpowered side stays below 100 uA; NC_RESET does not reset the network controller while the application processor is unpowered, in reset or booting |
 
 ## 11. Registers
 
@@ -533,7 +622,7 @@ adapter under test.
 | Errata ID | Stepping | Affected interface | Mitigation in RPN |
 |---|---|---|---|
 | RP2350-E9 | A2 only (fixed in A3 and A4) | GPIO input pad leakage with input enabled | Not applicable to A4; every console-facing input has an external pull or driver (`ICD-CAP-003`) regardless |
-| RP2350-E12 | A2, A3, A4 | USB status events lost when clk_sys is not faster than clk_usb | clk_sys 150 MHz (more than 10 % above 48 MHz) whenever USB is active: hub and Original Xbox USB processors |
+| RP2350-E12 | A2, A3, A4 | USB status events lost when clk_sys is not faster than clk_usb | clk_sys 150 MHz (more than 10 % above 48 MHz) whenever USB is active: Original Xbox USB processors (the hub's network controller does not use USB) |
 | RP2350-E5, E8 | A2, A3, A4 | DMA CHAIN_TO with ABORT and with zero-length transfers | Bus, SPI and console DMA drivers do not abort chained channels and never chain zero-length transfers |
 | RP2350-E27 | A2, A3, A4 | Bus-fabric priority controls act on the wrong managers | Real-time margins do not rely on APB/FASTPERI priority settings; verified by `ICD-VER-014` |
 | RP2350-E2 | A2, A3, A4 | Spinlock writes mirrored | Firmware uses only the spinlocks the SDK leaves unaffected |
@@ -541,11 +630,24 @@ adapter under test.
 | RP2350-E17, E28 | A2, A3, A4 | OTP guarded reads of single ECC rows; lock-word keys | The UID page is read as whole ECC rows; no OTP access keys are used |
 | RP2350-E30 | A2, A3, A4 | `reboot()` with zero delay does nothing | Resets use a non-zero delay |
 
-No erratum affects the UART, SPI or PIO used by RPN.
+No erratum affects the UART, SPI or PIO used by RPN as of revision 0.2. The SPI slave
+mode now proposed for the hub link (`ICD-LINK-001`) is checked against the errata when
+`SAD-OPEN-020` is closed.
+
+### ICD-PLAT-002: application processor register
+
+| Field | Entry |
+|---|---|
+| Module | Raspberry Pi Compute Module 4 (`ICD-REF-001` R52); variant with 1 GB RAM, 8 GB eMMC and wireless (`SAD-055`) |
+| Datasheet revision | Not yet recorded; to be recorded with the errata and qualification items under `SAD-OPEN-020` |
+| Interfaces relied on | One USB 2.0 high-speed port; one PCIe Gen 2 x1 host lane; two MIPI DSI ports (2-lane and 4-lane); SPI controllers on its GPIO bank for the hub link; Wi-Fi 802.11 b/g/n/ac at 2.4 and 5 GHz and Bluetooth 5.0 with BLE, with an on-board switch between the PCB antenna and an external antenna; Wi-Fi present but disabled (`SAD-055`); external antenna (`ICD-BT-001`); the USB 2.0 port is the service port (`SAD-069`) and the PCIe lane carries the USB host controller (`SAD-059`) |
+| Supply | Single +5 V input to the module (R52); current to be established (`ICD-PWR-001`) |
+| Boot and provisioning | eMMC programmed through the module's USB boot mode on the USB 2.0 service port (`SAD-069`) |
+| Clock | No battery-backed real-time clock on the module; the hub adds one (`SAD-071`) |
 
 ### ICD-REF-001: source register
 
-Every source was retrieved on 2026-11-27. Flags: **published** (primary document
+Every source was retrieved on 2026-11-27, except R52 and R53, retrieved on 2026-12-11. Flags: **published** (primary document
 with revision), **secondary** (community wiki, emulator or third-party copy) and
 **measured** (original console, setup recorded). Sources are paraphrased in this
 specification; no console firmware, SDK or proprietary code is used
@@ -604,6 +706,8 @@ specification; no console firmware, SDK or proprietary code is used
 | R49 | Infineon, CY15B104QN EXCELON LP 4-Mbit SPI F-RAM, 002-19436 | Rev *O, 2023-06-05 | published |
 | R50 | RAMXEED, I2C FeRAM product page (MB85RC64TA, MB85RC512T) | datasheet DS5v2 | published |
 | R51 | iFixit, PlayStation Controller Ports Replacement (SCPH-1001), guide 1597 | current guide | secondary |
+| R52 | Raspberry Pi Ltd, Raspberry Pi Compute Module 4 Datasheet, RP-008168-DS (pip.raspberrypi.com) | revision to be recorded (`SAD-OPEN-020`) | published |
+| R53 | Raspberry Pi Ltd, Raspberry Pi Touch Display 2 product brief, RP-010430-MM (pip.raspberrypi.com) | current brief | published |
 
 ## Annexes: console profiles
 

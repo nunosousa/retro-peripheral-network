@@ -3,10 +3,10 @@
 | Control field | Value |
 |---|---|
 | Document ID | RPN-RVP |
-| Revision | 0.2 |
+| Revision | 0.3 |
 | Status | Working process document - not an engineering specification |
-| Date | 2026-11-27 |
-| Applies to | [SRS](SRS.md), [ICD](ICD.md), [SAD](SAD.md), [PS](PS.md), [AFS](AFS.md) and [README](../README.md) |
+| Date | 2026-12-11 |
+| Applies to | [SRS](SRS.md), [ICD](ICD.md), [SAD](SAD.md), [PS](PS.md), [AFS](AFS.md), [HLP](HLP.md) and [README](../README.md) |
 
 This guide makes a review of the specification set repeatable. It does not change any
 requirement or any specification's revision status. It is repeated for every new
@@ -24,7 +24,7 @@ A review shall establish, with evidence, whether the document set is:
 | RVO-4 | Coherent protocol | Do framing, transactions, lifecycle, timing and ownership behave consistently, including under loss, reset and retry? |
 | RVO-5 | Electrically safe and plausible | Can each electrical interface be built without damaging original hardware or breaking console timing? |
 | RVO-6 | Console-faithful | Does the generic input/feedback model cover what each target console's controllers actually expose? |
-| RVO-7 | Platform-consistent | Do all documents follow the platform decision (currently the RP2350 family) and its real capabilities and errata? |
+| RVO-7 | Platform-consistent | Do all documents follow the platform decisions (the RP2350 family for every RPN Core processor; the Raspberry Pi CM4 as the hub's application processor) and their real capabilities and errata? |
 | RVO-8 | Feasible | Do timing, resource and power budgets close with margin for every console, peripheral and installation the specifications cover? |
 | RVO-9 | Verifiable | Does each requirement have an observable pass/fail method, and is it linked to a verification entry? |
 | RVO-10 | Controlled | Are document control, IDs, classification, companion lists and decision registers coherent and current? |
@@ -119,6 +119,8 @@ reordered, or if either side resets at that point. Minimum scenarios:
 6. Persistent operation (storage/config/update) with lost acknowledgement.
 7. Feedback event delivery, retry and expiry.
 8. Fault paths: bus loss, malformed frames, queue overflow, watchdog.
+9. Controller Hub: application-processor hang, reboot and power loss with an owner
+   armed; UI failure; hub-link corruption, version mismatch and heartbeat loss.
 
 For each, check that every state, status code and field used is defined, that
 direct contradictions between sentences are absent, and that each timeout has an
@@ -148,7 +150,9 @@ pressure-sensitive controls. Confirm what USB input device classes are accepted.
 
 ### Phase 8 - Platform review
 
-Check every statement about the MCU family against its current datasheet and
+Check every statement about the application processor (CM4) and the hub display
+against their current datasheets (`ICD-PLAT-002`), and every statement about the MCU
+family against its current datasheet and
 errata: pin count and variants, PIO and DMA resources, USB controller count and
 modes, GPIO voltage tolerance, flash/XIP behaviour, security/boot features,
 unique-ID and random-number facilities, clock accuracy. Record the datasheet and
@@ -158,7 +162,8 @@ errata revision consulted.
 
 Look for what is missing: requirements for user interaction, configuration
 persistence, environment/EMC/safety, installation and cable limits, end-to-end
-latency, availability and recovery, test equipment, provenance and licensing.
+latency, availability and recovery, test equipment, provenance and licensing. Check
+that every open decision of SAD section 12 names the activity it blocks.
 
 ## 5. Remark format
 

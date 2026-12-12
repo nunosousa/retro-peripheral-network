@@ -3,10 +3,10 @@
 | Control field | Value |
 |---|---|
 | Document ID | RPN-PS |
-| Revision | 0.2 |
-| Status | Baseline for review |
-| Date | 2026-11-27 |
-| Companion documents | [RPN-SRS](SRS.md), [RPN-ICD](ICD.md), [RPN-SAD](SAD.md), [RPN-AFS](AFS.md) |
+| Revision | 0.3 |
+| Status | Draft for review - architecture revision (Controller Hub) |
+| Date | 2026-12-11 |
+| Companion documents | [RPN-SRS](SRS.md), [RPN-ICD](ICD.md), [RPN-SAD](SAD.md), [RPN-AFS](AFS.md), [RPN-HLP](HLP.md) |
 
 | Revision | Change history |
 |---|---|
@@ -18,12 +18,20 @@
 | 0.1 (2026-11-24) | Four players: players 0..3, ports 0..3 and 1..4 routes per owner; INPUT size, cycle budget, latency and feedback slots recomputed for four records; neutral record for an absent device and idle identity on unrouted ports; no change to message layouts. |
 | 0.1 (2026-11-25) | Informative figures 1-17 added; no change to any requirement, message layout or number. |
 | 0.2 (2026-11-27) | Specification baseline, wire version 1.0: 8 Mbit/s timing with timeout classes of 0.2, 0.3 and 0.4 ms and a 1 ms cycle; INPUT record kinds (pad, pad with pressure, pointer, keyboard) and buttons 16 to 19; ROUTES for every port with pressure masks; ROUTES_AMEND (0x13); ENUMERATE (0x08) and DISCOVER_UID of the enabled node; CAPS kinds 0 to 5 revised (record kind, pressure, port binding, hardware ID, user options); feedback kinds for force feedback and keyboard LEDs; live storage snapshots; OPTION (0x41); concrete update profile; PROMPT (0x70) replaces the display service, PS-SVC-DISPLAY withdrawn; Diagnostics mandatory; vector appendix PS-VECTORS; figures updated. |
+| 0.3 (2026-12-11) | Architecture revision, Controller Hub: section 1 states that the hub's bus role is implemented by its RP2350 network controller and that the hub link is outside this protocol; latency note in PS-TIMING points to the hub-processing measurement. No change to any message, number, timing or vector; wire version stays 1.0. |
+| 0.3 (2026-12-12) | RPN-HLP (hub link protocol, skeleton) added to the companion documents; section 1 points to it. No protocol change. |
 
 ## 1. PS-PROFILE: scope and conventions
 
 This is the wire protocol of the RPN bus. Requirements and electrical constraints are
 owned by [RPN-SRS](SRS.md) and [RPN-ICD](ICD.md). Ownership policy is owned by
 `SAD-OWN-001`; this document owns its wire mechanism.
+
+In this document "hub" means the bus-master role of the RPN Controller Hub, which is
+implemented by the hub's RP2350 network controller (`SAD-056`); the hub's application
+processor never transmits on the bus. The hub link between the application processor
+and the network controller has its own protocol and version, specified in
+[RPN-HLP](HLP.md) (`SAD-LINK-001`), and is not part of this specification.
 
 The wire version is major **1**, minor **0**, distinct from the document revision.
 Multi-byte integers are little-endian, unsigned unless stated. Byte strings have no
@@ -483,8 +491,8 @@ Latency: a sample that becomes available just after a scheduling boundary waits 
 1 ms, then needs at most `0.271 + 0.1 = 0.371 ms` to be installed, so at most 1.37 ms in
 the normal profile with four maximum records (`SRS-PERF-001`, 2 ms). One lost INPUT adds
 one cadence, giving at most 2.37 ms (`SRS-PERF-005`, 3 ms). The end-to-end target of
-`SRS-PERF-004` additionally requires measured hub processing, not only this
-serialization calculation.
+`SRS-PERF-004` additionally requires measured hub processing (the application
+processor and the hub link, `SRS-PERF-007`), not only this serialization calculation.
 
 ```text
 Figure 8 - A lost INPUT is replaced by the next one, never retried (informative)

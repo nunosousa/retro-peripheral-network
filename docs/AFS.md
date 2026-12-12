@@ -3,14 +3,16 @@
 | Control field | Value |
 |---|---|
 | Document ID | RPN-AFS |
-| Revision | 0.2 |
-| Status | Baseline for review |
-| Date | 2026-11-27 |
-| Companion documents | [RPN-SRS](SRS.md), [RPN-ICD](ICD.md), [RPN-SAD](SAD.md), [RPN-PS](PS.md) |
+| Revision | 0.3 |
+| Status | Draft for review - architecture revision (Controller Hub) |
+| Date | 2026-12-11 |
+| Companion documents | [RPN-SRS](SRS.md), [RPN-ICD](ICD.md), [RPN-SAD](SAD.md), [RPN-PS](PS.md), [RPN-HLP](HLP.md) |
 
 | Revision | Change history |
 |---|---|
 | 0.2 (2026-11-27) | First issue: framework modules, platform abstraction, console-driver contract, snapshot publication, neutralisation, activity, storage, feedback, options, display, update and multi-processor contracts, resource declaration and verification. |
+| 0.3 (2026-12-11) | Architecture revision, Controller Hub: section 7 added on reuse of the framework by the hub's network controller (AFS-050, AFS-051); verification renumbered to section 8 with AFS-V-006; no adapter contract changed. |
+| 0.3 (2026-12-12) | RPN-HLP (hub link protocol, skeleton) added to the companion documents. |
 
 ## 1. Purpose and interpretation
 
@@ -99,7 +101,26 @@ framework relies on.
 | AFS-041 | D | The link carries per-port snapshots after whole-set validation, explicit neutral commands, refresh messages every 0.2 ms while armed, forward confirmations within 150 us, storage and update proxy operations, and health reports; each message carries the gateway's generation and a CRC-32C. |
 | AFS-042 | D | A processor without a valid refresh for 0.5 ms neutralises its port by itself; an unconfirmed forward is a forwarding failure, which neutralises the port and raises fault 2 at the gateway (`SAD-050`); the gateway acknowledges REVOKE only after every processor has confirmed neutral. |
 
-## 7. Verification
+## 7. Reuse by the hub network controller
+
+The hub's network controller is the RPN Core node of the Controller Hub and the bus
+master (`SAD-056`). It is proposed to reuse the console-independent modules of this
+framework (`SAD-PRP-006`); the table records the proposal, not a decision.
+
+| Module | Use on the network controller (proposed) |
+|---|---|
+| Transport and codec (COBS, CRC-32C, DMA ring buffers, driver direction) | Reused; the master side adds transmit scheduling and response timeouts (`PS-TIMING`) |
+| Platform abstraction (time, watchdog, bus UART, configuration store, flash) | Reused; adds the hub-link SPI slave with DMA (`ICD-LINK-001`) |
+| Configuration store, Diagnostics and Update services | Reused for the network controller's own records, counters and firmware (`SAD-030`) |
+| Dispatcher, session and lease, routes and input, snapshot publisher | Adapter-side roles; the master-side counterparts (bus master, ownership engine, management client) are hub-specific modules |
+| Console driver contract | Not used |
+
+| ID | Class | Requirement |
+|---|---|---|
+| AFS-050 | D | No framework module shall depend on the Controller Hub, the hub link or the application processor; the network controller's hub-link endpoint and master-side modules are outside the framework (`SRS-SYS-014`). |
+| AFS-051 | D | A framework module reused by the network controller shall keep the host-side simulation of AFS-005, so the bus master can be tested against simulated adapters without hardware (`SRS-MNT-003`). |
+
+## 8. Verification
 
 | ID | Verifies | Method and acceptance evidence | SRS entry |
 |---|---|---|---|
@@ -108,3 +129,4 @@ framework relies on.
 | AFS-V-003 | AFS-020..028 | T/H: descriptor checked against the annex; `map` worst-case execution time measured; coherent-snapshot test under continuous publication; neutralisation timing measured (`ICD-VER-016`); activity derivation; storage idle detection | SRS-V-002, SRS-V-003, SRS-V-006 |
 | AFS-V-004 | AFS-030..037 | T/F: lease expiry under transport overload; amendment isolation; storage, feedback, option, display and update service tests of the PS | SRS-V-003, SRS-V-005, SRS-V-008, SRS-V-012 |
 | AFS-V-005 | AFS-040..042 | T/F: link loss, corrupted link messages and forwarding failure on the Original Xbox adapter | SRS-V-002 |
+| AFS-V-006 | AFS-050..051 | I/T: dependency check that no framework module includes hub-link or application-processor code; host simulation of the bus master against simulated adapters | SRS-V-001 |
