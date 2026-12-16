@@ -20,6 +20,7 @@
 | 0.2 (2026-11-27) | Specification baseline, wire version 1.0: 8 Mbit/s timing with timeout classes of 0.2, 0.3 and 0.4 ms and a 1 ms cycle; INPUT record kinds (pad, pad with pressure, pointer, keyboard) and buttons 16 to 19; ROUTES for every port with pressure masks; ROUTES_AMEND (0x13); ENUMERATE (0x08) and DISCOVER_UID of the enabled node; CAPS kinds 0 to 5 revised (record kind, pressure, port binding, hardware ID, user options); feedback kinds for force feedback and keyboard LEDs; live storage snapshots; OPTION (0x41); concrete update profile; PROMPT (0x70) replaces the display service, PS-SVC-DISPLAY withdrawn; Diagnostics mandatory; vector appendix PS-VECTORS; figures updated. |
 | 0.3 (2026-12-11) | Architecture revision, Controller Hub: section 1 states that the hub's bus role is implemented by its RP2350 network controller and that the hub link is outside this protocol; latency note in PS-TIMING points to the hub-processing measurement. No change to any message, number, timing or vector; wire version stays 1.0. |
 | 0.3 (2026-12-12) | RPN-HLP (hub link protocol, skeleton) added to the companion documents; section 1 points to it. No protocol change. |
+| 0.3 (2026-12-16) | Wire version 1.1 (backward-compatible minor, `SAD-045`): CAPS kind 6, names of peripherals, controls and options supplied by the adapter for the hub touchscreen, available only when minor 1 is negotiated; list bound of 1024 entries for kind 6. Nothing in minor 0 changes; existing vectors stay valid. |
 
 ## 1. PS-PROFILE: scope and conventions
 
@@ -33,7 +34,9 @@ processor never transmits on the bus. The hub link between the application proce
 and the network controller has its own protocol and version, specified in
 [RPN-HLP](HLP.md) (`SAD-LINK-001`), and is not part of this specification.
 
-The wire version is major **1**, minor **0**, distinct from the document revision.
+The wire version is major **1**, minor **1**, distinct from the document revision. Minor 1
+adds only CAPS kind 6 (`SAD-045`); a node and the hub that negotiate minor 0 behave
+exactly as in wire version 1.0.
 Multi-byte integers are little-endian, unsigned unless stated. Byte strings have no
 terminator. All lengths count bytes. Reserved fields and bits shall be sent zero and
 rejected if nonzero. Booleans are u8 values 0 or 1. No implicit structure
@@ -696,7 +699,9 @@ non-repeating value on each adapter boot.
 CAPS request: `kind:u8, index:u16`. Indexes enumerate 0 upwards per kind; NOT_FOUND
 terminates a list. A list holds at most 64 entries (indexes 0..63), which at four ports
 allows sixteen port/peripheral/mapping combinations per port; an index of 64 or more
-returns BAD_VALUE, and so does an unknown kind. Lists remain immutable for a boot ID; an option that changes the port count, the ports or a CAPS list (kind 5 flag bit 0) therefore takes effect only at the next node reset.
+returns BAD_VALUE, and so does an unknown kind. Kind 6 is the exception: its list holds
+at most 1024 entries (indexes 0..1023), and it exists only when minor 1 is negotiated;
+under minor 0, kind 6 returns BAD_VALUE. Lists remain immutable for a boot ID; an option that changes the port count, the ports or a CAPS list (kind 5 flag bit 0) therefore takes effect only at the next node reset.
 
 | Kind | Response after `kind:u8, index:u16` | Meaning |
 |---|---|---|
@@ -706,6 +711,7 @@ returns BAD_VALUE, and so does an unknown kind. Lists remain immutable for a boo
 | 3 | `profile:u16, max_config:u16` | One configuration profile; max_config <= 4096 |
 | 4 | `neutralisation_bound_us:u16` | Exactly one entry (index 0): the annex's declared time within which neutral controls are visible to the console after an inhibit (`SRS-OWN-013`) |
 | 5 | `option:u16, port:u8, value_count:u8, default_value:u8, flags:u8` | One user option; port 0..3 or 0xFF for a device-wide option; values 0..value_count-1 (value_count 2..16); flags bit 0 takes effect after reset (for example a multitap/direct mode) |
+| 6 | `subject:u8, id:u16, item:u8, length:u8, name:bytes[length]` | Minor 1 only. One console-specific name, for display on the hub (`SAD-045`) |
 
 Kind 4: the value is nonzero and at most 1000. The hub derives its drain and
 uncertain-transfer guards from the maximum over enrolled adapters (`PS-TIMING`) and shall
@@ -722,7 +728,18 @@ approval required. Other bits zero. Required masks must be subsets of supported 
 Individually advertised combinations are not a promise that every set works
 simultaneously; ROUTES validates the complete set. Peripheral, mapping, resource, profile
 and option IDs are nonzero adapter-local IDs; 0 is invalid. Their console semantics stay
-local and their names appear only on the adapter display (`PS-SVC-PROMPT`).
+local; their names appear on the adapter display (`PS-SVC-PROMPT`) and, under minor 1,
+are also supplied to the hub through CAPS kind 6.
+
+Kind 6: `subject` 0 names a peripheral (`id` a peripheral ID of kind 0, `item` 0xFF); 1
+names a generic control under a mapping (`id` a mapping ID of kind 0, `item` 0..31 a
+button bit, 32..39 an axis index, 40..51 a pressure index of `PS-DATA-INPUT`); 2 names a
+user option (`id` an option ID of kind 5, `item` 0xFF) and 3 one of its values (`item`
+0..value_count-1). `name` is UTF-8, `length` 1..32, without terminator. An entry names
+only an ID advertised in kinds 0 or 5; duplicate (subject, id, item) keys are errors. A
+node that negotiates minor 1 implements kind 6; it may advertise an empty list (NOT_FOUND
+at index 0), and the hub then shows generic terms only. The adapter display keeps showing
+these names (`PS-SVC-PROMPT`).
 
 Kind 1: size and granules are nonzero, size is a multiple of both granules, and at least
 one of readable/writable is set. A writable resource has a write granule no larger than
