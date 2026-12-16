@@ -5,7 +5,7 @@
 | Document ID | RPN-PS |
 | Revision | 0.3 |
 | Status | Draft for review - architecture revision (Controller Hub) |
-| Date | 2026-12-11 |
+| Date | 2026-12-16 |
 | Companion documents | [RPN-SRS](SRS.md), [RPN-ICD](ICD.md), [RPN-SAD](SAD.md), [RPN-AFS](AFS.md), [RPN-HLP](HLP.md) |
 
 | Revision | Change history |

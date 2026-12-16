@@ -5,7 +5,7 @@
 | Document ID | RPN-SAD |
 | Revision | 0.3 |
 | Status | Draft for review - architecture revision (Controller Hub) |
-| Date | 2026-12-11 |
+| Date | 2026-12-16 |
 | Companion documents | [RPN-SRS](SRS.md), [RPN-ICD](ICD.md), [RPN-PS](PS.md), [RPN-AFS](AFS.md), [RPN-HLP](HLP.md) |
 
 | Revision | Change history |
@@ -26,6 +26,7 @@
 | 0.3 (2026-12-11) | Project owner answers to the open decisions: allocation adopted (`SAD-068`; `SAD-PRP-004`, 005 and 011 adopted, `SAD-OPEN-015` closed); 12 V DC barrel-jack supply (`SAD-049`); PCIe USB host with four ports, native USB port as service port (`SAD-059`); trimmed Raspberry Pi OS Lite with Wi-Fi disabled (`SAD-055`); read-only A/B system images, atomic configuration commits and USB-boot recovery (`SAD-069`); network-controller update over the hub link (`SAD-070`); hub-link reset line and UART (`SAD-OPEN-010`); hub-link protocol in a separate RPN-HLP document (`SAD-LINK-010`); Bluetooth pairing window (`SAD-060`); console names allowed on the hub touchscreen when supplied by the adapter (`SAD-045`); battery-backed real-time clock (`SAD-071`); no status indicators (`SAD-072`); 5-inch Touch Display 2 (`SAD-061`, `SAD-PRP-001` adopted); external antenna; `SAD-OPEN-001`, 011, 015, 017, 018 and 019 closed and 003, 009, 010, 012, 013, 014, 016 and 021 narrowed. |
 | 0.3 (2026-12-12) | RPN-HLP (hub link protocol, skeleton) added to the companion documents; `SAD-LINK-010` points to it. |
 | 0.3 (2026-12-16) | Project owner answers to the remaining open decisions: input-path scheduling (`SAD-073`); hub-link heartbeat 10 ms and loss detection 50 ms (`SAD-074`); hub-link physical layer (`SAD-075`, `SAD-PRP-003` adopted); VIA VL805 USB host controller (`SAD-059`); 12 V 3 A supply on a 5.5 x 2.1 mm centre-positive jack (`SAD-049`); BlueZ with the kernel HID drivers and no project-specific handlers (`SAD-022`, `SAD-060`); pairing method and Linux hardening (`SAD-055`, `SAD-060`); SWUpdate with SHA-256 and a 20 s boot target (`SAD-069`); console names through PS CAPS kind 6, wire version 1.1 (`SAD-045`); fan cooling and an externally accessible service port (`SAD-076`); platform registers recorded; RPN-HLP layouts drafted. `SAD-OPEN-002`, 003, 004, 007, 010, 012, 013, 014, 016 and 020 closed; 005, 009 and 021 narrowed. |
+| 0.3 (2026-12-16) | Project logo: the touchscreen shows it while the UI starts (`SAD-UI-001`). |
 
 ## 1. Architecture intent
 
@@ -512,7 +513,8 @@ The interface provides these screens:
 | USB drive | Export and import accessory images, export and import configurations, update adapters and the hub, export a diagnostic snapshot (`SAD-047`) |
 | System | System configuration: display and Bluetooth settings, date and time (`SAD-071`), software versions of both hub processors, restart of the UI or the hub |
 
-The hub display shows hub information in generic terms; where an adapter supplies the
+While the UI starts, the touchscreen shows the project logo (`docs/assets`), in the
+variant matching the UI background. The hub display shows hub information in generic terms; where an adapter supplies the
 console-specific names of controls and options, the touchscreen may show them as well,
 and the adapter display keeps showing them (`SAD-045`, through PS CAPS kind 6). Navigation, layout and the visual design are not
 specified here.

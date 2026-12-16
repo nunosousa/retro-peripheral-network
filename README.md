@@ -1,3 +1,8 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/rpn-logo-dark-bg.png">
+  <img alt="RPN - Retro Peripheral Network" src="docs/assets/rpn-logo-light-bg.png" width="480">
+</picture>
+
 # retro-peripheral-network
 A universal control interface for retro consoles, translating modern input devices into authentic console peripherals through modular adapters and a shared network.
 

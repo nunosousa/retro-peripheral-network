@@ -76,7 +76,8 @@
   )
 }
 
-#let eyebrow = text(size: 10pt, weight: "semibold", fill: muted, tracking: 0.12em, upper(project))
+// Project logo, light-background variant (docs/assets).
+#let logo = image("/docs/assets/rpn-logo-light-bg.png", height: 14mm, alt: project)
 
 #let contents-title(body) = block(below: 1.2em, text(size: 16pt, weight: "bold", fill: accent, body))
 
@@ -96,9 +97,9 @@
 
 // Cover and contents of the combined set, built from the documents' metadata.
 #let rpn-set-front() = {
-  v(6mm)
-  eyebrow
-  v(1mm)
+  v(2mm)
+  logo
+  v(4mm)
   text(size: 28pt, weight: "bold", fill: accent)[Specification set]
   v(1mm)
   line(length: 100%, stroke: 1.2pt + accent)
@@ -122,9 +123,9 @@
 #let rpn-doc-start(anchor: "", id: "", title: "", revision: "", date: "", status: []) = {
   pagebreak(weak: true)
   [#metadata((id: id, title: title, revision: revision, date: date, status: status)) <rpn-doc>]
-  v(6mm)
-  eyebrow
-  v(1mm)
+  v(2mm)
+  logo
+  v(4mm)
   [#heading(level: 1, title) #label(anchor)]
   text(size: 13pt, fill: muted)[#id#sep Revision #revision]
   v(1mm)
