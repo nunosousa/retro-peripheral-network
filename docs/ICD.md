@@ -5,7 +5,7 @@
 | Document ID | RPN-ICD |
 | Revision | 0.3 |
 | Status | Draft for review - architecture revision (Controller Hub) |
-| Date | 2026-12-16 |
+| Date | 2026-12-17 |
 | Companion documents | [RPN-SRS](SRS.md), [RPN-SAD](SAD.md), [RPN-PS](PS.md), [RPN-AFS](AFS.md), [RPN-HLP](HLP.md) |
 
 | Revision | Change history |
@@ -25,6 +25,7 @@
 | 0.3 (2026-12-11) | Project owner answers to the open decisions: 12 V DC barrel-jack supply (ICD-PWR-001, ICD-VER-025); PCIe USB host with four ports and the native USB port as service port; battery-backed real-time clock; touchscreen and recovery button as the only indication and control; hub-link reset line and UART (ICD-LINK-001, ICD-VER-033); external antenna and Wi-Fi disabled (ICD-BT-001); 5-inch Touch Display 2 (ICD-UI-001); hub configuration-store contents (ICD-STO-001); ICD-HUB-001 resource table and ICD-PLAT-002 updated. |
 | 0.3 (2026-12-12) | RPN-HLP (hub link protocol, skeleton) added to the companion documents. |
 | 0.3 (2026-12-16) | Project owner answers to the remaining open decisions: 12 V 3 A supply on a 5.5 x 2.1 mm centre-positive jack with a 5 V buck converter and an estimated budget (ICD-PWR-001, ICD-VER-025); VIA VL805 USB host controller, fan, external service port (ICD-HUB-001); hub link in SPI mode 3 at 8 MHz on the PL022 slave, level DATA_READY, NC_RESET policy, UART as NC log (ICD-LINK-001); PL022 slave behaviour and RP2350 errata checked; CM4 and Touch Display 2 revisions and power recorded (ICD-PLAT-002, R52, R53); R54 added. |
+| 0.3 (2026-12-17) | Hub mechanical baseline referenced in ICD-HUB-001 (`SAD-PRP-012`): front and rear connector placement, USB-C service receptacle, RP-SMA antenna connector, fan with tachometer and PWM. |
 
 Classification and normative language follow [RPN-SRS section 1](SRS.md#1-purpose-and-interpretation).
 This ICD is the single electrical authority (`SAD-005`) and holds one annex per
@@ -486,7 +487,7 @@ Application processor:
 |---|---|---|
 | Module | Raspberry Pi Compute Module 4: 1 GB RAM, 8 GB eMMC, Wi-Fi and Bluetooth 5.0 with BLE (`SAD-055`, `ICD-PLAT-002`), mounted on the hub board through its two board-to-board connectors | E |
 | USB host | VIA VL805 USB host controller on the CM4's PCIe Gen 2 x1 lane, with its own firmware EEPROM, four downstream ports for USB input devices and the USB flash drive; per-port switched VBUS with 500 mA current limit and overcurrent detection | E (`SAD-059`) |
-| Service port | The CM4's native USB 2.0 port, used only for eMMC provisioning and recovery through the module's USB boot mode (`SAD-069`), not for input devices; reachable from outside the enclosure | E (`SAD-076`) |
+| Service port | The CM4's native USB 2.0 port, used only for eMMC provisioning and recovery through the module's USB boot mode (`SAD-069`), not for input devices; reachable from outside the enclosure, as a rear USB-C receptacle | E (`SAD-076`); receptacle P (`SAD-PRP-012`) |
 | Radio | On-module Wi-Fi and Bluetooth (section 9.2) | E |
 | Display and touch | Section 9.3 | E |
 | Hub link | Section 9.1 | P |
@@ -509,7 +510,7 @@ Whole hub:
 | Power input | 12 V, 3 A DC, 5.5 x 2.1 mm centre-positive barrel jack (`ICD-PWR-001`) | E |
 | Controls and indication | Touchscreen (`SRS-UI-001`) and the network controller's recovery button (`ICD-DBG-001`); no other buttons and no status indicators (`SAD-072`) | E |
 | Protection | ESD at level 3 on USB, bus and power connectors (`ICD-CAP-008`); overcurrent, reverse-polarity and overvoltage protection on the barrel-jack input | E |
-| Enclosure, thermal and antenna | Fan cooling for the application processor; external Wi-Fi/Bluetooth antenna (section 9.2); enclosure, display mounting, antenna placement and fan control open | E (`SAD-076`), O (`SAD-OPEN-021`) |
+| Enclosure, thermal and antenna | Fan cooling for the application processor; external Wi-Fi/Bluetooth antenna (section 9.2). Baseline: plastic desktop enclosure with a chassis-ground point for the bus shield; display and two USB-A ports on the front; supply jack, RJ45, two USB-A ports, RP-SMA antenna connector, USB-C service port and recessed recovery button on the rear; 30 mm 5 V fan with tachometer and PWM driven by the application processor from its CPU temperature | E (`SAD-076`); baseline P (`SAD-PRP-012`); refinement O (`SAD-OPEN-021`) |
 
 Provisional network-controller resource table (RP2350A; 70 % margin rule; to be
 confirmed by the network-controller prototype):

@@ -29,7 +29,7 @@ console names for the hub touchscreen); the hub link protocol is version 1.0.
 | [Software Architecture Description](docs/SAD.md) | RPN-SAD | System architecture (RPN Core and Controller Hub), components, design decisions, hub link, scheduling, ownership, lifecycle and open decisions |
 | [Protocol Specification](docs/PS.md) | RPN-PS | Shared-bus wire protocol and its message vectors |
 | [Adapter Framework Specification](docs/AFS.md) | RPN-AFS | Reusable adapter software framework and console-driver contracts |
-| [Hub Link Protocol Specification](docs/HLP.md) | RPN-HLP | Protocol of the link between the hub's CM4 and its RP2350 (rules established, message layouts proposed) |
+| [Hub Link Protocol Specification](docs/HLP.md) | RPN-HLP | Protocol of the link between the hub's CM4 and its RP2350: rules, message layouts and vectors |
 
 Start with the [system architecture](docs/SAD.md#1-architecture-intent), the
 [design rationale](docs/SAD.md#2-design-rationale) and the

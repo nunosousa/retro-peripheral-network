@@ -5,7 +5,7 @@
 | Document ID | RPN-SAD |
 | Revision | 0.3 |
 | Status | Draft for review - architecture revision (Controller Hub) |
-| Date | 2026-12-16 |
+| Date | 2026-12-17 |
 | Companion documents | [RPN-SRS](SRS.md), [RPN-ICD](ICD.md), [RPN-PS](PS.md), [RPN-AFS](AFS.md), [RPN-HLP](HLP.md) |
 
 | Revision | Change history |
@@ -27,6 +27,7 @@
 | 0.3 (2026-12-12) | RPN-HLP (hub link protocol, skeleton) added to the companion documents; `SAD-LINK-010` points to it. |
 | 0.3 (2026-12-16) | Project owner answers to the remaining open decisions: input-path scheduling (`SAD-073`); hub-link heartbeat 10 ms and loss detection 50 ms (`SAD-074`); hub-link physical layer (`SAD-075`, `SAD-PRP-003` adopted); VIA VL805 USB host controller (`SAD-059`); 12 V 3 A supply on a 5.5 x 2.1 mm centre-positive jack (`SAD-049`); BlueZ with the kernel HID drivers and no project-specific handlers (`SAD-022`, `SAD-060`); pairing method and Linux hardening (`SAD-055`, `SAD-060`); SWUpdate with SHA-256 and a 20 s boot target (`SAD-069`); console names through PS CAPS kind 6, wire version 1.1 (`SAD-045`); fan cooling and an externally accessible service port (`SAD-076`); platform registers recorded; RPN-HLP layouts drafted. `SAD-OPEN-002`, 003, 004, 007, 010, 012, 013, 014, 016 and 020 closed; 005, 009 and 021 narrowed. |
 | 0.3 (2026-12-16) | Project logo: the touchscreen shows it while the UI starts (`SAD-UI-001`). |
+| 0.3 (2026-12-17) | Project owner conclusions on the last open points: link allocation of 0.3 ms in normal gameplay, relaxed to 0.6 ms while a management transfer runs (`SAD-077`); RPN-HLP layouts confirmed and detailed, `SAD-PRP-007` and `SAD-PRP-009` adopted, vectors added (`SAD-OPEN-009` closed); Bluetooth reference devices added to the acceptance corpus (`SAD-MAP-001`, `SAD-OPEN-005` closed); hub mechanical baseline proposed (`SAD-PRP-012`), refined in the mechanical design (`SAD-OPEN-021`). |
 
 ## 1. Architecture intent
 
@@ -218,7 +219,8 @@ it.
 | SAD-073 | F | Input-path scheduling: a standard Raspberry Pi OS kernel; the USB and Bluetooth input services, the controller management service and the hub-link service run at real-time (SCHED_FIFO) priorities above the UI and every other service. A PREEMPT_RT kernel, CPU isolation or interrupt-thread tuning is adopted only if the measurements `SAD-PROTO-001..003` show that the standard kernel misses `SRS-PERF-004` | SRS-V-007, SRS-V-018 |
 | SAD-074 | F | Hub-link liveness: every valid message counts as a heartbeat; an endpoint that has sent nothing for 10 ms sends a heartbeat; an endpoint that receives no valid message for 50 ms declares its peer lost (`RPN-HLP` section 6) | SRS-V-016, SRS-V-017 |
 | SAD-075 | F | Hub-link physical layer: SPI with the application processor as master and the network controller's hardware PL022 as slave, in SPI mode 3 (CPOL 1, CPHA 1) so chip select stays asserted for a whole transfer, 8 MHz, DMA; a level DATA_READY from the network controller; NC_RESET asserted by the application processor only when the network controller is lost and does not recover within 1 s, or on a UI request while no owner is armed; the UART carries the network controller's debug log. Adopted from `SAD-PRP-003` | ICD-LINK-001, ICD-VER-032 |
-| SAD-076 | F | Hub mechanics: the application processor is cooled by a fan; the CM4 service USB port is reachable from outside the enclosure; the Wi-Fi/Bluetooth antenna is external. Enclosure, display mounting and antenna placement are open (`SAD-OPEN-021`) | ICD-HUB-001 |
+| SAD-076 | F | Hub mechanics: the application processor is cooled by a fan; the CM4 service USB port is reachable from outside the enclosure; the Wi-Fi/Bluetooth antenna is external. The mechanical baseline is proposed in `SAD-PRP-012` and refined in the mechanical design (`SAD-OPEN-021`) | ICD-HUB-001 |
+| SAD-077 | F | Hub-link allocation: in normal gameplay (no link errors and no management transfer active) a controller state reaches the network controller within 0.3 ms of being complete at the application processor; while a management transfer runs (firmware, configuration or accessory transfers, which are maintenance operations, including a live accessory export while an owner is armed) the allocation is relaxed to 0.6 ms until the transfer completes (RPN-HLP section 8). The end-to-end bound of `SRS-PERF-004` is unchanged | SRS-V-007, SRS-V-017 |
 
 Withdrawn register entries keep their rows so that references resolve; their identifiers
 are listed in [SRS section 1](SRS.md#1-purpose-and-interpretation) and never reused.
@@ -237,11 +239,12 @@ the register above.
 | SAD-PRP-004 | Adopted by the project owner on 2026-12-11 as part of `SAD-068` | - |
 | SAD-PRP-005 | Adopted by the project owner on 2026-12-11 as part of `SAD-068` | - |
 | SAD-PRP-006 | Network controller firmware reuses the RPN-AFS transport, codec, platform abstraction, configuration store, diagnostics and update modules; the bus-master scheduler, ownership engine, management client and hub-link endpoint are hub-specific modules | Design review; host simulation (`AFS-005`) |
-| SAD-PRP-007 | Controller-state representation on the hub link: per player, a device-present flag and one record in the generic record kinds of `PS-DATA-INPUT` (pad, pad with pressure, pointer counters, keyboard), so the network controller forwards records without re-normalising and pointer motion survives a lost link message | Drafted in RPN-HLP section 7.2; owner confirmation (`SAD-OPEN-009`) |
+| SAD-PRP-007 | Adopted by the project owner on 2026-12-17 (RPN-HLP section 7.2) | - |
 | SAD-PRP-008 | Network controller part: RP2350A, with the provisional resource table of `ICD-HUB-001` | Network controller prototype |
-| SAD-PRP-009 | Hub-link integrity check: CRC-32C, as already used by the bus codec (`PS-FRAME`), so that one checked implementation serves both | Drafted in RPN-HLP section 4; owner confirmation (`SAD-OPEN-009`) |
+| SAD-PRP-009 | Adopted by the project owner on 2026-12-17 (RPN-HLP section 4) | - |
 | SAD-PRP-010 | Adopted by the project owner on 2026-12-11 as part of `SAD-057` | - |
 | SAD-PRP-011 | Adopted by the project owner on 2026-12-11 as part of `SAD-068` | - |
+| SAD-PRP-012 | Hub mechanical baseline (engineering judgement, project owner 2026-12-17; refined in the mechanical design). Enclosure: desktop unit in plastic (ABS or PC/ABS), so the radio is not shielded; a chassis-ground point on the hub board, joined to the hub logic ground at the supply input, is the "hub enclosure ground" to which the bus cable shield is bonded (`ICD-NET-002`). Front: the 5-inch Touch Display 2 in landscape orientation (the native-portrait panel rotated by the UI to 1280 x 720), fixed from behind on its M2.5 mounting points behind a bezel and tilted back about 15 degrees; two of the four USB-A host ports. Rear: the 12 V barrel jack, the RJ45 bus receptacle with its label, the other two USB-A host ports, an RP-SMA antenna connector with an external dipole, the CM4 service port as a USB-C receptacle, and the recovery button recessed so it needs a tool. Antenna: the CM4's u.FL connector to the rear RP-SMA through a cable of at most 200 mm, as in the CM4 antenna kit, routed away from the fan and the 5 V converter. Cooling: a 30 mm, 5 V fan with tachometer and PWM drawing air from vents at the bottom front past the CM4 heatsink and out at the rear; the application processor drives it from its CPU temperature (off below 55 degC, rising linearly to full speed at 70 degC) and shows a fan fault on the UI; a fan failure never affects the RPN Core, and the CM4's own thermal throttling remains the last protection | Mechanical design; `SAD-PROTO-007` (thermal and power) |
 
 Dependency chain: console and peripheral coverage -> timing and resource budget -> MCU
 and storage choice -> power and isolation -> harness. Independently, USB and Bluetooth
@@ -422,9 +425,29 @@ gamepad with 16-bit axes and report IDs; gamepad with two analog triggers; wheel
 16-bit steering, separate pedals and shift paddles; wheel with Physical Interface Device
 force feedback; gamepad with a Haptics output; boot-protocol mouse with wheel; keyboard
 with LED output; and negative cases (a vendor-class device, a descriptor exceeding the
-subset, a malformed descriptor). The corpus is exercised over USB, and over Bluetooth
-Classic and Bluetooth LE for each class of which a Bluetooth reference device is in the
-corpus; the Bluetooth reference devices are still to be chosen (`SAD-OPEN-005`).
+subset, a malformed descriptor). The corpus is exercised over USB.
+
+**Bluetooth acceptance corpus** (`SRS-V-002`, `SRS-V-018`). The Bluetooth corpus mirrors
+the USB device classes where Bluetooth devices of that class are common. Each entry is a
+reference device with its recorded descriptor and report streams; the named products are
+examples of the class, replaceable by an equivalent device:
+
+| Entry | Transport | Class and path | Example |
+|---|---|---|---|
+| BT-1 | Classic | Gamepad accepted by descriptor parsing, hat and analog sticks | 8BitDo SN30 Pro in its generic Bluetooth HID mode |
+| BT-2 | Classic | Gamepad handled by a Linux kernel HID driver, with rumble | Sony DualShock 4 or DualSense |
+| BT-3 | Classic | Gamepad handled by a Linux kernel HID driver, with digital triggers | Nintendo Switch Pro Controller |
+| BT-4 | LE | Gamepad over HID over GATT, with rumble | Xbox Wireless Controller with Bluetooth LE firmware |
+| BT-5 | Classic | Fight stick | 8BitDo Arcade Stick in Bluetooth mode |
+| BT-6 | Classic | Keyboard with LED output | Any Bluetooth Classic HID keyboard with lock LEDs |
+| BT-7 | LE | Keyboard | Any Bluetooth LE HID keyboard |
+| BT-8 | LE | Mouse with wheel | Any Bluetooth LE HID mouse |
+| BT-N1 | Classic | Negative: a device outside the HID subset and without a kernel driver is refused | Any such device |
+| BT-N2 | Both | Negative: a pairing attempt outside the UI pairing window is refused (`SAD-060`) | Any corpus device |
+
+Racing wheels are not in the Bluetooth corpus: Bluetooth wheels are uncommon, and
+force-feedback wheels need their own supply and the USB path. A Bluetooth wheel whose
+descriptor parses is accepted under `SRS-IN-018` without corpus coverage.
 
 An adapter mapping declares, for example, whether a fight stick direction drives a
 digital pad, whether stick input may substitute for a pad, and whether triggers map to
@@ -856,7 +879,7 @@ electrical boundary is `ICD-LINK-001`.
 
 | ID | Characteristic |
 |---|---|
-| SAD-LINK-010 | The link protocol is specified in its own document, [RPN-HLP](HLP.md), separate from RPN-PS. RPN-HLP is issued as a skeleton; where it marks an item open, this section and `SRS-LINK-001..007` remain the authority, and its remaining open items are `HLP-OPEN-020` and `HLP-OPEN-021` (`SAD-OPEN-009`) |
+| SAD-LINK-010 | The link protocol is specified in its own document, [RPN-HLP](HLP.md), separate from RPN-PS, with established rules, message layouts and vectors; this section and `SRS-LINK-001..007` state the requirements it meets |
 | SAD-LINK-011 | Version negotiation precedes every other exchange after either side starts; a side with no common major version accepts no controller state or command and reports the mismatch |
 | SAD-LINK-012 | Controller-state updates carry the complete current state of the player (or players) concerned, never individual button transitions, so any update supersedes every earlier one and a lost update is repaired by the next |
 | SAD-LINK-013 | The application processor initiates a transfer promptly when new controller input arrives and otherwise only for commands, heartbeats and to collect data the network controller has signalled; there is no unnecessary periodic polling |
@@ -926,11 +949,11 @@ Each open decision blocks the activity named; none implies an implementation.
 | SAD-OPEN-002 | Closed on 2026-12-16 by `SAD-073` | - | - |
 | SAD-OPEN-003 | Closed on 2026-12-16 by `SAD-059`: VIA VL805 | - | - |
 | SAD-OPEN-004 | Closed on 2026-12-16 by `SAD-049`: 12 V, 3 A, 5.5 x 2.1 mm centre positive; to be confirmed by `SAD-PROTO-007` | - | - |
-| SAD-OPEN-005 | Bluetooth reference devices for the acceptance corpus | Decided: BlueZ, kernel HID drivers, no project-specific handlers (`SAD-022`, `SAD-060`). Open: which Bluetooth Classic and BLE devices join the corpus of `SAD-MAP-001` | `SRS-V-002`, `SRS-V-018` |
+| SAD-OPEN-005 | Closed on 2026-12-17: Bluetooth reference devices added to the acceptance corpus (`SAD-MAP-001`) | - | - |
 | SAD-OPEN-006 | Closed on 2026-12-11 by `SAD-067`: Bluetooth input has relaxed timing; its loss-detection time and latency are measured and reported | - | - |
 | SAD-OPEN-007 | Closed on 2026-12-16 by `SAD-074`: 10 ms heartbeat, 50 ms loss detection | - | - |
 | SAD-OPEN-008 | Closed on 2026-12-11 by `SAD-062`: the UI is required for setup; no other means of selection is provided besides automatic selection | - | - |
-| SAD-OPEN-009 | Confirmation of the RPN-HLP layouts | Decided: the rules of RPN-HLP sections 2, 3, 5, 6 and 8. Open: confirmation of the proposed layouts of RPN-HLP sections 4 and 7 (including `SAD-PRP-007`, `SAD-PRP-009`), the message vectors (`HLP-OPEN-020`), and the link allocation while management traffic runs (`HLP-OPEN-021`) | Link implementation |
+| SAD-OPEN-009 | Closed on 2026-12-17: RPN-HLP layouts confirmed, detailed and given vectors; link allocation `SAD-077` | - | - |
 | SAD-OPEN-010 | Closed on 2026-12-16 by `SAD-075` | - | - |
 | SAD-OPEN-011 | Closed on 2026-12-11 by `SAD-070`: update over the hub link | - | - |
 | SAD-OPEN-012 | Closed on 2026-12-16 by `SAD-069`: SWUpdate, SHA-256, no signature | - | - |
@@ -942,7 +965,7 @@ Each open decision blocks the activity named; none implies an implementation.
 | SAD-OPEN-018 | Closed on 2026-12-11 by `SAD-071`: battery-backed real-time clock | - | - |
 | SAD-OPEN-019 | Closed on 2026-12-11 by `SAD-061`: 5-inch Touch Display 2; mounting moved to `SAD-OPEN-021` | - | - |
 | SAD-OPEN-020 | Closed on 2026-12-16: `ICD-PLAT-001` and `ICD-PLAT-002` updated | - | - |
-| SAD-OPEN-021 | Hub enclosure, display mounting and antenna placement | Decided: fan cooling, externally accessible service port, external antenna (`SAD-076`). Open: enclosure, display mounting, antenna position and cable, fan control | Hub mechanical design |
+| SAD-OPEN-021 | Refinement of the hub mechanical baseline | Decided: fan cooling, externally accessible service port, external antenna (`SAD-076`); baseline `SAD-PRP-012`. Open: enclosure drawings, display bezel, vent and fan placement, antenna position, and fan-curve values confirmed by thermal measurement | Hub mechanical design |
 
 ### Prototyping and validation
 
@@ -951,7 +974,7 @@ Each open decision blocks the activity named; none implies an implementation.
 | SAD-PROTO-001 | USB input latency on the application processor: report arrival to a complete state ready for the link, for gamepads, fight sticks, wheels, keyboards and mice, under CPU, eMMC, USB, UI and radio load | Median, 99th, 99.9th percentile and maximum | `SAD-073`, `SRS-PERF-007` |
 | SAD-PROTO-002 | Bluetooth Classic and BLE input latency, jitter, reconnection time and loss-detection time, under the same load | As above, plus reconnection and loss-detection times | `SAD-067`, `SRS-IN-023`, `SRS-IN-024` |
 | SAD-PROTO-003 | Scheduling jitter of the input path with candidate kernels and configurations | Wake-up latency distributions under load | `SAD-073` |
-| SAD-PROTO-004 | Hub link at about 8 MHz: throughput, transfer latency, data-ready latency, DMA operation, chip-select framing, error rate with the application processor loaded | Transfer latency distribution; error counts | `SAD-075`, `HLP-OPEN-021`, `ICD-VER-032` |
+| SAD-PROTO-004 | Hub link at about 8 MHz: throughput, transfer latency, data-ready latency, DMA operation, chip-select framing, error rate with the application processor loaded | Transfer latency distribution; error counts | `SAD-075`, `SAD-077`, `ICD-VER-032` |
 | SAD-PROTO-005 | End-to-end added latency from a device report at the application processor to installation at the adapter (`SRS-PERF-004`) with the two-processor hub | 99.9th percentile and maximum per device class | `SRS-PERF-004`, `SAD-066` |
 | SAD-PROTO-006 | Fault injection: kill the UI, kill the controller service, hang, reboot and power-cycle the application processor, corrupt and stall the link | No interruption of the RPN Core; no state stays live after loss; detection times | `SAD-074`, `SRS-REL-003`, `SRS-REL-004`, `ICD-VER-033` |
 | SAD-PROTO-007 | Hub power measurement: CM4 under load with radios, display, USB devices and NET_PWR | Current at each rail, worst case | Confirms `SAD-049` |

@@ -1,57 +1,9 @@
-# TODO - open points needing analysis (temporary working note, no document control)
+# TODO - temporary working note, no document control
 
-Send the conclusions back so the specifications and PDFs can be updated.
+## Next step - formal review REVIEW-002
 
-## 1. HLP-OPEN-021 - link allocation while management traffic runs
-
-With 256-byte management chunks a controller state can wait about 0.49 ms, above the
-0.3 ms link allocation.
-
-Read:
-- [HLP section 8, timing and "Link allocation check"](docs/HLP.md#8-hlp-timing)
-- [HLP section 7.8, management transfers](docs/HLP.md#78-management-transfers)
-- [HLP section 11, options](docs/HLP.md#11-open-items)
-
-Options: 64-byte chunks while an owner is armed (about 0.29 ms); faster SPI clock (up to
-12.5 MHz); exclude management waiting from the 0.3 ms allocation.
-
-Conclusion: _
-
-## 2. SAD-OPEN-009 - confirm the RPN-HLP layouts (then HLP-OPEN-020 vectors)
-
-Read:
-- [HLP section 4, message format, transfer sizing, sequence numbers](docs/HLP.md#4-hlp-frame-transfer-and-message-structure)
-- [HLP section 7, messages](docs/HLP.md#7-hlp-msg-messages), especially
-  [7.2 STATE](docs/HLP.md#72-hlp-data-state-state) and
-  [7.4 COMMAND, REPLY and result codes](docs/HLP.md#74-command-and-reply)
-- [SAD-OPEN-009](docs/SAD.md#open-decisions) (CRC-32C, `SAD-PRP-009`; record representation, `SAD-PRP-007`)
-
-Conclusion (confirm or list changes): _
-
-## 3. SAD-OPEN-005 - Bluetooth reference devices
-
-Read:
-- [SAD-MAP-001 acceptance corpus](docs/SAD.md#sad-map-001-mappings-capability-ownership-and-accepted-hid-devices)
-- [SAD-OPEN-005 and SAD-PROTO-002](docs/SAD.md#12-open-engineering-decisions-and-validation)
-
-Conclusion (devices: at least one Classic and one BLE gamepad; keyboard, mouse, wheel as
-wanted): _
-
-## 4. SAD-OPEN-021 - hub mechanics
-
-Read:
-- [SAD-076 and SAD-OPEN-021](docs/SAD.md#3-design-decisions)
-- [ICD section 9, hub baseline](docs/ICD.md#9-icd-hub-001-hub-electrical-baseline),
-  [9.2 antenna](docs/ICD.md#92-icd-bt-001-bluetooth-input),
-  [9.3 touchscreen](docs/ICD.md#93-icd-ui-001-touchscreen)
-- [ICD-PWR-001, power and heat budget](docs/ICD.md#icd-pwr-001-hub-power)
-
-Conclusion (enclosure, display mounting, antenna position and cable, fan control): _
-
-## 5. Next step after items 1 to 4 are closed - formal review REVIEW-002
-
-Run this only once items 1 to 4 have been applied and committed. Use the prompt below as
-is in a new session.
+The open points are all applied (change histories of 2026-12-17). Commit the working tree,
+then use the prompt below as is in a new session.
 
 ```text
 Perform a full specification review of the RPN document set, REVIEW-002, strictly
@@ -76,7 +28,9 @@ Inputs and entry criteria (RVP section 3):
   armed with neutral input on every port when the application processor is lost
   (SAD-057); relaxed timing for Bluetooth input (SAD-067); the hub allocation of SAD-068;
   a 12 V 3 A supply (SAD-049); Wi-Fi disabled (SAD-055); the decisions recorded in the
-  change histories of 2026-12-11 to 2026-12-16 and in TODO.md items 1 to 4.
+  change histories of 2026-12-11 to 2026-12-17, including the hub-link
+  allocation of SAD-077 (0.3 ms in normal gameplay, 0.6 ms while a management transfer
+  runs).
 
 Method: perform RVP phases 1 to 9 in order, with emphasis on:
 - Phase 2: link and anchor check across all documents; companion lists including
@@ -90,9 +44,10 @@ Method: perform RVP phases 1 to 9 in order, with emphasis on:
   NET-016, EXT-002) through SAD, ICD and HLP to SRS-V-001..018, ICD-VER-018, 025, 032,
   033 and HLP-V-001..004.
 - Phase 4: recompute independently, with scripts kept in the record: HLP message sizes
-  and transfer times at 8 MHz (largest STATE, largest message, worst wait behind
-  management traffic) against the 0.3 ms link allocation and the 1 ms hub-processing
-  target; heartbeat and loss-detection arithmetic against SRS-IN-013 and SAD-057; the
+  and transfer times at 8 MHz (largest STATE, largest message, worst link time in
+  both profiles of HLP section 8) against the 0.3 ms and 0.6 ms allocations and the 1 ms
+  hub-processing target; every vector of HLP appendix A re-encoded and its CRC-32C
+  recomputed independently; heartbeat and loss-detection arithmetic against SRS-IN-013 and SAD-057; the
   ICD-PWR-001 power budget and its 73 % share of 36 W; the network-controller GPIO, DMA
   and UART budget in ICD-HUB-001; PS CAPS kind 6 entry sizes against the 192-byte payload
   and the 1024-entry bound; existing PS vectors still valid under minor 0.
