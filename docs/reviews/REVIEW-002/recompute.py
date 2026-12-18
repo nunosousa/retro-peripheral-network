@@ -39,14 +39,16 @@ def p(fmt, *fields):
 
 
 def hlp_vectors():
-    def hello(role, sw, ps, hardware):
-        return p("4B4H2BIBB", role, 1, 0, 0, *sw, 256, *ps, hardware, 0, 0)
+    # HELLO payload 28 bytes since the REVIEW-002 correction cycle (epochs, RR-002-06).
+    def hello(role, sw, ps, hardware, epoch, peer_epoch):
+        return p("4B4H2BIBBII", role, 1, 0, 0, *sw, 256, *ps, hardware, 0, 0,
+                 epoch, peer_epoch)
 
     active = p("4BI", 2, 1, 0, 4, 17)
     inputs = [
         (0, 0, 0, b""),
-        (1, 0, 0, hello(0, (1, 0, 0), (0, 0), 0)),
-        (1, 0, 16, hello(1, (1, 2, 3), (1, 1), 0x20001)),
+        (1, 0, 0, hello(0, (1, 0, 0), (0, 0), 0, 0xA1B2C3D4, 0)),
+        (1, 0, 16, hello(1, (1, 2, 3), (1, 1), 0x20001, 0x5E6F7081, 0xA1B2C3D4)),
         (0x10, 5, 0, p("BBIBBHBIIH8h", 1, 0, 1000000, 0, 1, 3, 0, 65535, 5,
                        15, 1000, -1000, 0, 0, 0, 0, 0, 0)),
         (0x10, 6, 0, p("BBIBBHB", 1, 0, 2000000, 2, 0, 7, 255)),
@@ -81,24 +83,33 @@ def ps_vectors():
     text = (ROOT / "docs/PS.md").read_text()
     sections = [text.split("### PS-VECTOR-001")[1].split("## 3.")[0],
                 text.split("## Appendix A - ")[1]]
-    decoded = encoded = 0
+    decoded = encoded = minor1 = 0
     for section in sections:
         matches = re.findall(r"\((\d+) bytes\):\n((?:[0-9a-f]{2}[ \n])+)", section)
         assert len(matches) % 2 == 0
         for (raw_size, raw_hex), (wire_size, wire_hex) in zip(matches[::2], matches[1::2]):
             raw, wire = bytes.fromhex(raw_hex), bytes.fromhex(wire_hex)
             assert (len(raw), len(wire)) == (int(raw_size), int(wire_size))
-            assert raw[:2] == b"\x01\x00"
+            assert raw[0] == 1 and raw[1] in (0, 1)
             payload = raw[22:-4]
             assert len(payload) == unpack_from("<H", raw, 12)[0] <= 192
             assert crc32c(raw[:-4]) == unpack_from("<I", raw, len(raw) - 4)[0]
             assert cobs(raw) + b"\0" == wire
-            if raw[2] == 4 and not raw[6]:  # CAPS, excluding non-OK responses
-                assert payload[0] <= 5
+            if raw[2] == 4 and not raw[6]:  # CAPS, excluding error responses
+                if raw[1] == 0:  # minor 0 never answers kind 6 with OK
+                    assert payload[0] <= 5 or not raw[3] & 1
+                else:  # minor 1 since the REVIEW-002 correction cycle (RR-002-10)
+                    assert payload[0] == 6 and unpack_from("<H", payload, 1)[0] <= 1023
+                    if raw[3] & 1:
+                        subject, ident, item, length = unpack_from("<BHBB", payload, 3)
+                        assert 1 <= length <= 32 and len(payload) == 8 + length
+                        payload[8:].decode("utf-8")
+                    minor1 += 1
             decoded += 1
             encoded += 1
-    assert decoded > 70
-    print(f"PS: {decoded} minor-0 decoded vectors and {encoded} COBS vectors verified")
+    assert decoded > 70 and minor1 == 2
+    print(f"PS: {decoded} decoded vectors ({minor1} minor-1 CAPS kind 6 frames) and "
+          f"{encoded} COBS vectors verified")
 
 
 def budgets():
@@ -108,11 +119,16 @@ def budgets():
     state, msg, route = 12 + 6 + 4 * (5 + 46 - 6), 12 + 256, 12 + 4 + 2 + 4 * 15
     caps_min, caps_max = 3 + 5 + 1, 3 + 5 + 32
     assert (state, msg, route, caps_min, caps_max) == (198, 268, 78, 9, 40)
-    print(f"HLP us @ 8 MHz: state={state}, max={msg}, normal={route + 20 + state}, "
-          f"management={2 * msg + 20}; READ_NETWORK_STATE reply={12 + 6 + 10 + 4 * 6 + 31 * 3}")
+    diag_reply = 12 + 6 + 14 * 4  # READ_LINK_DIAGNOSTICS, fourteen counters
+    assert diag_reply <= route
+    print(f"HLP us @ 8 MHz: state={state}, max={msg}, HELLO={12 + 28}; transfer time "
+          f"normal={route + state}, management={2 * msg}; READ_NETWORK_STATE reply="
+          f"{12 + 6 + 10 + 4 * 6 + 31 * 3 + 1}; READ_LINK_DIAGNOSTICS reply={diag_reply}")
     print(f"HLP defined service maximum: {12 + 6 + 192} bytes each way; "
-          f"remaining hub-processing budget 700/400 us; link-layout slack "
-          f"{300 - (route + 20 + state)}/{600 - (2 * msg + 20)} us")
+          f"remaining hub-processing budget 700/400 us; gap+overhead budget "
+          f"{300 - (route + state)}/{600 - 2 * msg} us (gap at least 20 us)")
+    print(f"HLP real-time loss: {50 * 1.01 + 1:.1f} ms latest; AP-loss neutral at adapter "
+          f"{50 * 1.01 + 1 + 2:.1f} ms")
     print(f"PS CAPS kind 6: {caps_min}..{caps_max} payload, {wire(caps_min)}.."
           f"{wire(caps_max)} wire bytes, {100 + wire(caps_max) * 1.25 + 25} us minimum timeout")
     for op, req, rsp, timeout in [
@@ -120,7 +136,7 @@ def budgets():
         ("INPUT (2 pad)", 69, 15, 200), ("FEEDBACK_POLL", 4, 20, 200),
         ("STATUS", 0, 24, 200), ("ROUTES", 65, 4, 200), ("ROUTES_AMEND", 23, 4, 200),
         ("HELLO", 18, 34, 300), ("WRITE", 192, 9, 200), ("READ", 11, 192, 400),
-        ("CAPS kind 6", 3, 40, 200),
+        ("CAPS kind 6 (Short class)", 3, 40, 300),
     ]:
         success = (wire(req) + wire(rsp)) * 1.25 + 100 + 25
         expired = wire(req) * 1.25 + timeout + 25

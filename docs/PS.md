@@ -5,7 +5,7 @@
 | Document ID | RPN-PS |
 | Revision | 0.3 |
 | Status | Draft for review - architecture revision (Controller Hub) |
-| Date | 2026-12-16 |
+| Date | 2026-12-18 |
 | Companion documents | [RPN-SRS](SRS.md), [RPN-ICD](ICD.md), [RPN-SAD](SAD.md), [RPN-AFS](AFS.md), [RPN-HLP](HLP.md) |
 
 | Revision | Change history |
@@ -21,6 +21,7 @@
 | 0.3 (2026-12-11) | Architecture revision, Controller Hub: section 1 states that the hub's bus role is implemented by its RP2350 network controller and that the hub link is outside this protocol; latency note in PS-TIMING points to the hub-processing measurement. No change to any message, number, timing or vector; wire version stays 1.0. |
 | 0.3 (2026-12-12) | RPN-HLP (hub link protocol, skeleton) added to the companion documents; section 1 points to it. No protocol change. |
 | 0.3 (2026-12-16) | Wire version 1.1 (backward-compatible minor, `SAD-045`): CAPS kind 6, names of peripherals, controls and options supplied by the adapter for the hub touchscreen, available only when minor 1 is negotiated; list bound of 1024 entries for kind 6. Nothing in minor 0 changes; existing vectors stay valid. |
+| 0.3 (2026-12-18) | REVIEW-002 correction cycle (owner dispositions of 2026-12-18): CAPS kind 6 assigned to the Short timeout class with its own cycle-budget row (RR-002-10); a list that reaches its index bound ends without a NOT_FOUND probe; minor-1 vectors for a full kind-6 list with a 32-byte name and the minor-0 refusal of kind 6; conformance tests for minor-1 boundaries, invalid UTF-8 and duplicate keys; F/D classification of this document's normative statements stated (RR-002-24). Minor 0 unchanged; wire version stays 1.1. |
 
 ## 1. PS-PROFILE: scope and conventions
 
@@ -45,6 +46,11 @@ alignment/padding is permitted.
 `u8/u16/u32/u64` denote fixed-width integers. `i16` is signed two's complement.
 `bytes[n]` is exactly n octets. `count`-prefixed lists require exact total length.
 Trailing bytes, duplicate list keys and out-of-range values are errors.
+
+Normative language follows [RPN-SRS section 1](SRS.md#1-purpose-and-interpretation). Every
+`shall` statement and every wire rule of this document (layouts, values, timing and state
+rules) is class D, derived to satisfy the SRS requirements it cites; this document states
+no class F requirement. Figures and examples are informative.
 
 Limits:
 
@@ -384,13 +390,15 @@ least 0.025 ms)`, rounded up to a class. It is not one global value.
 
 | Class | Condition | Timeout | Opcodes |
 |---|---|---|---|
-| Fast | Maximum response at most 60 wire bytes (0.075 ms) | 0.2 ms | DISCOVER_UID, ASSIGN_UID, CAPS, STATUS, REVOKE, RESET, ROUTES, ARM, INPUT, ROUTES_AMEND, FEEDBACK_POLL, MAINTENANCE, STORAGE (every subcommand except READ), CONFIG, OPTION, DIAGNOSTICS, UPDATE, PROMPT |
-| Short | Maximum response at most 140 wire bytes (0.175 ms) | 0.3 ms | HELLO |
+| Fast | Maximum response at most 60 wire bytes (0.075 ms) | 0.2 ms | DISCOVER_UID, ASSIGN_UID, CAPS kinds 0 to 5, STATUS, REVOKE, RESET, ROUTES, ARM, INPUT, ROUTES_AMEND, FEEDBACK_POLL, MAINTENANCE, STORAGE (every subcommand except READ), CONFIG, OPTION, DIAGNOSTICS, UPDATE, PROMPT |
+| Short | Maximum response at most 140 wire bytes (0.175 ms) | 0.3 ms | HELLO; CAPS kind 6 (minor 1, response up to 68 wire bytes) |
 | Long | Maximum response up to 220 wire bytes (0.275 ms) | 0.4 ms | STORAGE READ |
 
 ENUMERATE has no frame response: the hub observes its presence window, which ends
 0.12 ms after the request's last stop bit (`PS-DISCOVERY`). A new opcode shall declare
-its class from its maximum response size.
+its class from its maximum response size, and so shall a new CAPS kind: the class of a
+CAPS request is the class of its kind. CAPS kind 6 needs at least 0.21 ms
+(0.1 + 68 x 1.25 us + 0.025 ms), which exceeds the Fast class, so it is Short.
 
 ```text
 Figure 6 - Timing of one exchange, worst case shown (informative; not to scale)
@@ -428,6 +436,7 @@ times up and slack down. INPUT is sized for its maximum, four pad-with-pressure 
 | ROUTES (four routes) | 93 / 32 | 0.29 | 0.35 |
 | ROUTES_AMEND | 51 / 32 | 0.23 | 0.29 |
 | HELLO | 46 / 62 | 0.26 | 0.39 |
+| CAPS kind 6 (minor 1, 32-byte name) | 31 / 68 | 0.25 | 0.37 |
 | STORAGE/CONFIG/UPDATE WRITE, maximum chunk | 220 / 37 | 0.45 | 0.50 |
 | STORAGE READ, maximum chunk | 39 / 220 | 0.45 | 0.48 |
 | ENUMERATE | 45 / presence | 0.21 | 0.21 |
@@ -444,7 +453,8 @@ of any one exchange cannot push the INPUT of the next cycle late. While armed, t
 management slot carries live-snapshot READ chunks; a maximum WRITE chunk (0.50 ms timeout
 path) would also fit after a completed or timed-out INPUT (0.963 and 0.996 ms unrounded),
 but storage import, configuration and update are maintenance operations, during which no
-INPUT is scheduled.
+INPUT is scheduled. A CAPS kind 6 read on its timeout path (0.364 ms) also fits after a
+maximum INPUT that timed out (0.860 ms unrounded).
 
 Scheduler rules:
 
@@ -697,7 +707,9 @@ port_count:u8, max_routes:u8, max_payload:u16, commissioning_enabled:u8`. Nodes 
 non-repeating value on each adapter boot.
 
 CAPS request: `kind:u8, index:u16`. Indexes enumerate 0 upwards per kind; NOT_FOUND
-terminates a list. A list holds at most 64 entries (indexes 0..63), which at four ports
+terminates a list, except that a list holding entries up to its last allowed index (63,
+or 1023 for kind 6) ends there: the reader stops after that index and never requests the
+next one. A list holds at most 64 entries (indexes 0..63), which at four ports
 allows sixteen port/peripheral/mapping combinations per port; an index of 64 or more
 returns BAD_VALUE, and so does an unknown kind. Kind 6 is the exception: its list holds
 at most 1024 entries (indexes 0..1023), and it exists only when minor 1 is negotiated;
@@ -1372,6 +1384,10 @@ Conformance tests (`SRS-V-004`) include:
 - Per-opcode timeouts at 8 Mbit/s, one lost INPUT replaced by the next cycle's sample (no
   retry), and every success/timeout combination of the cycle budget finishing inside 1 ms.
 - CAPS kinds 0 to 5 and their index bounds; kind 4 value and the hub's derived guards.
+- CAPS kind 6 under minor 1: an entry with a 32-byte name, a full list of 1024 entries
+  read to index 1023 without a request for index 1024, an empty list, the Short timeout
+  class; refusal (BAD_VALUE) under minor 0; rejection of an entry with invalid UTF-8 and
+  of duplicate (subject, id, item) keys by the hub.
 - Timing captures at maximum bus, USB and console load.
 
 ## Appendix A - PS-VECTORS: message vectors
@@ -1384,7 +1400,9 @@ address 1 (commissioning destination 255, reply source 254), UID `a0 a1 ... af`,
 (header, payload and CRC-32C) and COBS-encoded with its delimiter. Error responses have no
 payload; one is given for every PS-STATUS value, using ROUTES. ENUMERATE has no frame
 response. QUERY and CLOSE are common operations; their STORAGE vectors apply to CONFIG and
-UPDATE with the opcode changed.
+UPDATE with the opcode changed. Every frame uses minor 0 in its header except the last
+CAPS kind 6 exchange, which shows a session that negotiated minor 1; the vector after it
+shows the same request refused under minor 0.
 
 **DISCOVER_UID with an all-zero UID (add adapter) and its reply**
 
@@ -2141,4 +2159,34 @@ Error response, decoded (26 bytes):
 01 00 10 01 01 00 0e 00 36 01 00 00 00 00 88 77 66 55 44 33 22 11 3c 81 0c 14
 Error response, COBS plus delimiter (28 bytes):
 02 01 04 10 01 01 02 0e 03 36 01 01 01 01 0d 88 77 66 55 44 33 22 11 3c 81 0c 14 00
+```
+
+**CAPS kind 6, index 1023 under minor 1 (last entry of a full list: subject 1, mapping 1, button bit 4, 32-byte name "Cross: bottom face button, south")**
+
+```text
+Request, decoded (29 bytes):
+01 01 04 00 00 01 00 00 37 01 00 00 03 00 88 77 66 55 44 33 22 11 06 ff 03 81 0f 9d 94
+Request, COBS plus delimiter (31 bytes):
+04 01 01 04 01 02 01 01 03 37 01 01 02 03 10 88 77 66 55 44 33 22 11 06 ff 03 81 0f 9d 94 00
+Response, decoded (66 bytes):
+01 01 04 01 01 00 00 00 37 01 00 00 28 00 88 77 66 55 44 33 22 11 06 ff 03 01 01 00 04 20 43 72
+6f 73 73 3a 20 62 6f 74 74 6f 6d 20 66 61 63 65 20 62 75 74 74 6f 6e 2c 20 73 6f 75 74 68 67 05
+0d 22
+Response, COBS plus delimiter (68 bytes):
+06 01 01 04 01 01 01 01 03 37 01 01 02 28 0e 88 77 66 55 44 33 22 11 06 ff 03 01 01 27 04 20 43
+72 6f 73 73 3a 20 62 6f 74 74 6f 6d 20 66 61 63 65 20 62 75 74 74 6f 6e 2c 20 73 6f 75 74 68 67
+05 0d 22 00
+```
+
+**CAPS kind 6 under minor 0, refused with BAD_VALUE (0x03)**
+
+```text
+Request, decoded (29 bytes):
+01 00 04 00 00 01 00 00 38 01 00 00 03 00 88 77 66 55 44 33 22 11 06 ff 03 79 a1 7e 40
+Request, COBS plus delimiter (31 bytes):
+02 01 02 04 01 02 01 01 03 38 01 01 02 03 10 88 77 66 55 44 33 22 11 06 ff 03 79 a1 7e 40 00
+Error response, decoded (26 bytes):
+01 00 04 01 01 00 03 00 38 01 00 00 00 00 88 77 66 55 44 33 22 11 8e ff f8 58
+Error response, COBS plus delimiter (28 bytes):
+02 01 04 04 01 01 02 03 03 38 01 01 01 01 0d 88 77 66 55 44 33 22 11 8e ff f8 58 00
 ```

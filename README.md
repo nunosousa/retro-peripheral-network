@@ -44,6 +44,11 @@ functional (F) or derived (D) in [SRS section 1](docs/SRS.md#1-purpose-and-inter
 Every change to a specification updates its revision field when the revision changes,
 its date, and adds one row to its change-history table describing the change; companion
 lists and the tables of this README are kept consistent, and the PDFs are regenerated.
+This README is not a specification: it has no revision or date of its own and follows the
+specification set. Each specification lists the other five as companions; this README
+lists all six and the review process. Each specification states how its normative
+statements are classified (F or D, [SRS section 1](docs/SRS.md#1-purpose-and-interpretation));
+maturity flags such as the ICD's E, P and O are not classifications.
 Withdrawn identifiers are listed in [SRS section 1](docs/SRS.md#1-purpose-and-interpretation)
 and never reused.
 
@@ -76,4 +81,7 @@ This document is not an engineering specification.
 ## Licence
 
 The specifications and other documentation are licensed under CC BY 4.0 and the tools
-under the MIT licence; see [LICENSE](LICENSE).
+under the MIT licence; see [LICENSE](LICENSE). This licence covers the documentation and
+tools in this repository only. A distributed hub image, provisioning bundle or firmware
+release carries third-party components under their own licences, listed in the release
+inventory that accompanies it (`SRS-LIC-001`).

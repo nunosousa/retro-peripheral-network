@@ -5,7 +5,7 @@
 | Document ID | RPN-AFS |
 | Revision | 0.3 |
 | Status | Draft for review - architecture revision (Controller Hub) |
-| Date | 2026-12-12 |
+| Date | 2026-12-18 |
 | Companion documents | [RPN-SRS](SRS.md), [RPN-ICD](ICD.md), [RPN-SAD](SAD.md), [RPN-PS](PS.md), [RPN-HLP](HLP.md) |
 
 | Revision | Change history |
@@ -13,6 +13,7 @@
 | 0.2 (2026-11-27) | First issue: framework modules, platform abstraction, console-driver contract, snapshot publication, neutralisation, activity, storage, feedback, options, display, update and multi-processor contracts, resource declaration and verification. |
 | 0.3 (2026-12-11) | Architecture revision, Controller Hub: section 7 added on reuse of the framework by the hub's network controller (AFS-050, AFS-051); verification renumbered to section 8 with AFS-V-006; no adapter contract changed. |
 | 0.3 (2026-12-12) | RPN-HLP (hub link protocol, skeleton) added to the companion documents. |
+| 0.3 (2026-12-18) | REVIEW-002 correction cycle: AFS-041 forward confirmations within the forwarding deadline measured for Annex J instead of 150 us (RR-002-04, `SAD-050`). |
 
 ## 1. Purpose and interpretation
 
@@ -98,7 +99,7 @@ framework relies on.
 | ID | Class | Requirement |
 |---|---|---|
 | AFS-040 | F | On an adapter with several processors (`SAD-ADAPT-001`) the gateway runs the full framework; every other processor runs the framework's link endpoint and its port's driver. |
-| AFS-041 | D | The link carries per-port snapshots after whole-set validation, explicit neutral commands, refresh messages every 0.2 ms while armed, forward confirmations within 150 us, storage and update proxy operations, and health reports; each message carries the gateway's generation and a CRC-32C. |
+| AFS-041 | D | The link carries per-port snapshots after whole-set validation, explicit neutral commands, refresh messages every 0.2 ms while armed, forward confirmations within the forwarding deadline that the annex establishes by measurement (`SAD-050`), storage and update proxy operations, and health reports; each message carries the gateway's generation and a CRC-32C. |
 | AFS-042 | D | A processor without a valid refresh for 0.5 ms neutralises its port by itself; an unconfirmed forward is a forwarding failure, which neutralises the port and raises fault 2 at the gateway (`SAD-050`); the gateway acknowledges REVOKE only after every processor has confirmed neutral. |
 
 ## 7. Reuse by the hub network controller

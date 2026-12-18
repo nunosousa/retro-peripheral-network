@@ -134,9 +134,17 @@ loss-recoverable unbind/replacement rule that does not authorise the new device 
 validation. Define which AP failure invalidates all versus one player. Test held
 non-neutral input with continuing unrelated traffic and dropped DEVICE/STATE.
 
-**Owner response:**
+**Owner response:** Accept (project owner, 2026-12-18). The reviewer's suggested solution is approved; the Corrector applies it as directed below.
+Corrector direction:
+1. **Fail-neutral binding rule** (RPN-HLP `HLP-STS-003`, §7.2): a STATE entry whose binding differs from the NC's binding for that player neutralises that player instead of being ignored. The player stays neutral until a DEVICE with that binding has been received and validated against the installed routes. A lost unbind therefore fails neutral and is repaired by DEVICE.
+2. **Per-player source freshness** (separate from link liveness): while a player's source is healthy, the AP sends a STATE entry for every bound player at least every 10 ms, even if the controls are unchanged. The link service emits an entry only when that device's input producer has delivered a sample or a positive health confirmation in that interval; it never repeats the last value on its own. If the NC receives no entry with the current binding for 50 ms, it sends neutral records for that player's route only. Both values reuse the `SAD-074` 10/50 ms timers, so no new constants are needed.
+3. **Binding summary:** the NC sends its per-player binding summary at least every 10 ms, whatever other NC traffic is present.
+4. **Failure scope:** link LOST or a peer restart neutralises all players and arms no new owner (`SAD-057`, unchanged). Per-player staleness, device loss or a binding mismatch neutralises that player only. The AP health bits stay diagnostic.
+5. **Tests** (`HLP-V-002`, `SRS-V-016`): held non-neutral input with unrelated traffic continuing and (a) a stalled producer, (b) a dropped DEVICE unbind, (c) dropped STATE, (d) a swapped device. Each case shows neutral at the console path within the per-player bound plus dispatch plus the 2 ms NC-to-adapter path. Apply the real-time allowances from RR-002-23.
 
-**Resolution:**
+Rationale: reuses the decided timers and keeps `SAD-057`. An unchanged healthy device is never stale, and a wedged producer or lost DEVICE cannot keep stale controls live. RR-002-05 timing must include the periodic per-player entries.
+
+**Resolution:** Applied 2026-12-18. RPN-HLP §7.2 (binding mismatch makes the player neutral; new HLP-STS-004 per-player freshness, 10 ms refresh only on producer evidence, 50 ms per-player neutral), §6 HLP-STA-003 (NC HEARTBEAT at least every 10 ms), §7.3 (lost DEVICE fails neutral), §7.6 (AP health bits stay diagnostic), §8 and §9 (counter 13), §10 HLP-V-002; RPN-SAD new `SAD-078`, `SAD-057` cross-reference, §10 fault table; RPN-SRS `SRS-V-016`. Evidence still needed (not a specification change): HLP-V-002 and SRS-V-016 fault tests.
 
 #### RR-002-02 — An AP timeout or boot GPIO can reset a healthy NC
 
@@ -157,9 +165,14 @@ interrupt a live NC merely because AP communication failed. If that cannot be
 established, leave recovery to explicit physical service; qualify boot defaults,
 glitches, stale UI status, persistent link failure and a powered but hung AP.
 
-**Owner response:**
+**Owner response:** Accept (project owner, 2026-12-18). The reviewer's suggested solution is approved; the Corrector applies it as directed below.
+**Owner decision (2026-12-18), option A of the options offered:** amend `SAD-075`, `HLP` §3/§8 and `ICD-LINK-001` as follows. Remove the automatic AP-initiated NC_RESET after 1 s of failed renegotiation; the NC recovers from its own faults through its hardware watchdog and BOOT_GUARD. NC_RESET remains only for an explicit UI request. That request is permitted only while the link is UP and the NC reports no owner armed in a reply received in the current link session immediately before assertion. When the NC is lost, the UI shows the fault and tells the user to power-cycle the hub. Options not chosen: keep the automatic reset; remove the NC_RESET line completely.
+Corrector direction (in addition):
+1. A UI-held or cached `armed=0` is never authority to reset. Any permitted assertion requires a fresh NC-reported state from the current link session.
+2. The RUN driver is inactive while the AP is unpowered, in reset, booting or hung, and while its GPIO is unconfigured. Specify the default pulls and the glitch filtering or hold time in the RR-002-13 pin/power-state table.
+3. Qualify AP boot defaults, power-up glitches, stale UI status, persistent link failure and a powered but hung AP; no assertion may reach RUN in these cases (`ICD-VER-033`).
 
-**Resolution:**
+**Resolution:** Applied 2026-12-18 with the owner's option A. RPN-SAD `SAD-075`; RPN-HLP §3 NC_RESET row, HLP-STA-005, §8, HLP-V-002; RPN-ICD `ICD-LINK-001` signals row and new pin/power-state table (driver off while the AP is unpowered, in reset, booting or unconfigured; default-off input pull and 5 ms filter), `ICD-VER-033`. The automatic reset after 1 s is removed everywhere (no stale wording found). Evidence still needed (not a specification change): ICD-VER-033 qualification of boot defaults, glitches, stale UI state, persistent link failure and a hung AP. Gate kept: NC_RESET stays disabled with live ownership until that evidence exists.
 
 #### RR-002-03 — AP loss during an ownership transition
 
@@ -180,9 +193,20 @@ SET_ROUTES. Preserve a demonstrably armed owner with neutral controls; resolve
 uncertainty safely before accepting live state or any new intent. Include loss during
 each transition in fault tests.
 
-**Owner response:**
+**Owner response:** Accept (project owner, 2026-12-18). The reviewer's suggested solution is approved; the Corrector applies it as directed below.
+Corrector direction (RPN-SAD `SAD-057`, `SAD-OWN-001`; RPN-HLP `HLP-STA-004`):
+1. **Linearisation point:** the NC's detection of AP loss. Accepted intent before that point proceeds as specified. From that point the NC starts no new transition step (no new ROUTES, ROUTES_AMEND or ARM) and suspends automatic selection.
+2. **Rules per transition state at detection:**
+   - (a) Intent accepted but no bus step issued: abandon it; keep the current owner, if any, armed with neutral input.
+   - (b) REVOKE issued, acknowledged or not: complete it (ACK plus drain, or the 110 ms guard); the result is no owner armed. Do not ARM the new owner.
+   - (c) ARM issued with an uncertain outcome: resolve it with the PS exact-retry or STATUS read within the existing retry rules. If the adapter confirms ARMED_NEUTRAL or LIVE for that generation, it is the current owner; keep it armed with neutral input. Otherwise stop renewing so its lease expires; the result is no owner.
+   - (d) Partial multi-port SET_ROUTES or ROUTES_AMEND: keep each adapter's confirmed generation. Resolve any adapter with an uncertain outcome by STATUS or exact retry before it receives live input.
+3. **AP return:** the NC accepts no live state or new intent until every uncertain outcome is resolved. READ_NETWORK_STATE reports the outcome, including abandoned intent (add a field or result code). The AP adopts it (`HLP-STA-002`) and never re-issues lost intent automatically.
+4. **Tests:** inject AP loss at every transition step, including a lost ARM reply and partial routes (`HLP-V-002`, `SRS-V-016`).
 
-**Resolution:**
+Rationale: the NC rolls back rather than forward, so no owner is armed without an AP (literal `SAD-057`). Losing the AP mid-switch can leave no owner armed; that is safe, and the user selects again.
+
+**Resolution:** Applied 2026-12-18. RPN-SAD new `SAD-079` and the §5 allocation paragraph; RPN-HLP HLP-STA-004 and READ_NETWORK_STATE `transition` field (largest result 128 bytes), HLP-V-002; RPN-SRS `SRS-V-016`. Evidence still needed (not a specification change): AP-loss injection at every transition step.
 
 #### RR-002-04 — Xbox broken-forwarding neutralisation and INPUT deadline
 
@@ -202,9 +226,17 @@ processing; a 150 µs forwarding wait cannot happen before a 100 µs bus respons
 claiming a leaf was already updated when unconfirmed; validate partial forwarding,
 all ports, queued endpoints and late/missing leaf responses.
 
-**Owner response:**
+**Owner response:** Accept (project owner, 2026-12-18). The reviewer's suggested solution is approved; the Corrector applies it as directed below.
+Corrector direction (RPN-ICD Annex J, `ICD-VER-016`; RPN-SRS `SRS-OWN-009/013`):
+1. Withdraw the declared 500 µs. Set `neutralisation_bound_us` to the measured worst case, over all four ports, of leaf refresh timeout + queued IN-endpoint replacement + processing, rounded up with stated margin. It must not exceed 1000 µs. Until it is measured, Annex J states "to be measured, ≤ 1000 µs" and the profile is not approved. Keep the 0.2 ms refresh and 0.5 ms leaf timeout unless the measured sum exceeds 1 ms; then shorten the timeout, keeping refresh period < timeout.
+2. **INPUT contract:** the gateway's bus response confirms validation and atomic installation at the gateway (accepted for forwarding) within the PS response deadline. It never claims leaf installation.
+3. **Leaf forwarding:** forwarding finishes after the response. Replace the 150 µs skew and confirmation figure with a per-port forwarding deadline measured over the three serialised records plus install and confirmation, below the leaf refresh timeout. A leaf unconfirmed by that deadline neutralises its port and raises fault 2 (`SRS-IN-008`, `SAD-050`), reported in the next STATUS.
+4. **REVOKE:** check with measured values that REVOKE acknowledgement after all four leaves confirm neutral fits its PS class. If it does not, use the PS drain/guard path rather than delaying the response.
+5. **Tests** (extend `ICD-VER-016`): partial forwarding, all ports active, queued endpoints, late and missing leaf confirmations, and a broken internal link.
 
-**Resolution:**
+Gate: the original Xbox adapter is not connected to a console for live qualification until the bound is measured and approved.
+
+**Resolution:** Applied 2026-12-18. RPN-ICD Annex J (installation: gateway acknowledges its own installation only, forwarding deadline to be measured, 150 µs removed; neutralisation bound "to be measured, at most 1000", 500 µs withdrawn, REVOKE acknowledgement only where it fits its deadline; resources and measurements), `ICD-VER-016`; RPN-SAD `SAD-050` and `SAD-ADAPT-001`; RPN-AFS `AFS-041` (stale 150 µs cross-reference). Evidence still needed (not a specification change): measured bound and forwarding deadline. Gate kept: the original Xbox adapter is not connected to a console for live qualification until the bound is measured and approved.
 
 #### RR-002-05 — HLP timing estimates do not close both profiles
 
@@ -226,9 +258,17 @@ reads and control/padding limits, scheduling delay and maximum gap, and measure 
 each completed sample with correlated clocks. Specify transient error/reconciliation
 handling and the required end-to-end pass bound under both traffic profiles.
 
-**Owner response:**
+**Owner response:** Accept (project owner, 2026-12-18). The reviewer's suggested solution is approved; the Corrector applies it as directed below.
+Corrector direction (RPN-HLP §8; RPN-SAD `SAD-073/077`):
+1. **Allocations:** keep 0.3 ms normal and 0.6 ms active-management unchanged.
+2. **Long-read admission:** align `SAD-077` with HLP. READ_NETWORK_STATE and other replies that do not fit the normal profile are admitted only in the active-management profile, including the automatic reads after a sequence gap or roster change. Splitting is not required: 556 µs nominal fits 0.6 ms.
+3. **Overhead budget:** specify an explicit limit for AP wakeup, CS setup, inter-transfer gap and controller overhead, plus a maximum gap. Values come from measurement. If normal content plus measured overhead exceeds 0.3 ms, reduce the normal profile's maximum content (what the NC may send alongside a full STATE), not the allocation.
+4. **Sample age:** measure latency from each completed sample with correlated clocks. Every entry in a transfer must meet the age bound, not only the newest.
+5. **Errors and pass bound:** recover from transient errors (CRC failure, sequence gap) using the next complete STATE. The `SRS-PERF-004` end-to-end bound is passed on the measured maximum under both profiles.
 
-**Resolution:**
+Gate: no claim of the allocations until measured (`SRS-V-007/017`).
+
+**Resolution:** Applied 2026-12-18. RPN-HLP §8 (both allocations kept; long-message admission: READ_NETWORK_STATE, NODE_SERVICE and NC_UPDATE put the link in the management profile; no splitting needed; overhead budget 24/64 µs with reduction of normal-profile content, not of the allocation; transient errors), §7.2 `ap_time_us` now the oldest entry, §7.4 READ_NETWORK_STATE, HLP-V-003; RPN-SAD `SAD-077`, `SAD-PROTO-004`; RPN-SRS `SRS-V-007`. Layout worst case restated as transfer time 276/536 µs. Evidence still needed (not a specification change): SAD-PROTO-004 gap and overhead measurement; no allocation is claimed until measured.
 
 #### RR-002-06 — HELLO has no unambiguous restart handshake
 
@@ -251,9 +291,18 @@ unambiguous restart/ack handling, cache/binding invalidation and an all-player f
 reconciliation for either reset, with held effects stopped on a new NC epoch.
 Test a lost final HELLO, reordered/duplicate HELLO and disjoint minor ranges.
 
-**Owner response:**
+**Owner response:** Accept (project owner, 2026-12-18). The reviewer's suggested solution is approved; the Corrector applies it as directed below.
+Corrector direction (RPN-HLP §§4, 6):
+1. **Bootstrap:** until UP, transfers without a length announcement are fixed at HELLO size (12 + 20 = 32 bytes) in both directions.
+2. **Session epoch:** add an endpoint session epoch (a random or incrementing u32) and an echo of the peer's epoch to HELLO. Keep link version 1.0, because the layouts are still a draft, and regenerate the appendix A vectors. A side reaches UP when it receives a HELLO echoing its own current epoch.
+3. **Restart detection:** a HELLO received while UP with the known peer epoch is a duplicate or answer and causes no restart. A different epoch is a peer restart. This detects a quick NC reset inside 50 ms without waiting for LOST.
+4. **New NC epoch:** the AP stops held feedback effects, discards its command state (`HLP-TRN-006`) and bindings, and runs READ_NETWORK_STATE and full reconciliation.
+5. **New AP epoch:** the NC applies `SAD-057` (all players neutral) until reconciliation.
+6. **Full reconciliation, after either reset:** the AP sends DEVICE for all players 0–3, including explicit unbound entries for absent players, then STATE. The NC neutralises any player whose binding is not re-announced.
+7. **Versions:** use the highest common minor; no common major inhibits the link as now.
+8. **Tests:** lost final HELLO, reordered and duplicate HELLO, a quick NC reset inside 50 ms, disjoint minor ranges.
 
-**Resolution:**
+**Resolution:** Applied 2026-12-18. RPN-HLP §7.1 HELLO gains `flags` (bit 0 up), `epoch` and `peer_epoch` (payload 20 → 28 bytes; link version stays 1.0), HLP-STA-001 (epoch handshake, restart detection without waiting for LOST), HLP-STA-002 (reconciliation after either restart, DEVICE for all four players), HLP-STA-005/007, §7.3, HLP-FRM-005, HLP-TRN-006, HLP-V-002; vectors V2 and V3 regenerated. Deviation from the response's figure: the bootstrap transfer is 40 bytes, not 32, because the approved epoch fields enlarge HELLO; the rule "fixed at HELLO size" is applied as approved. Evidence still needed (not a specification change): HLP-V-002 handshake tests.
 
 #### RR-002-07 — Command cache does not define BUSY, rollover or ambiguous completion
 
@@ -275,9 +324,16 @@ ID exhaustion and recovery; separate execution deadline from retransmission budg
 For effects surviving a link session, reconcile durable state rather than assume
 failure or replay blindly. Qualify “exactly once” to the states where it is provable.
 
-**Owner response:**
+**Owner response:** Accept (project owner, 2026-12-18). The reviewer's suggested solution is approved; the Corrector applies it as directed below.
+Corrector direction (RPN-HLP `HLP-TRN-004..006`, §7.4):
+1. **BUSY:** BUSY is not admitted, not cached and has no side effect. The AP retries the same ID within the command's completion bound.
+2. **Exact-byte binding:** the NC binds its cached or in-flight ID to the exact request bytes. A repeated ID with different bytes returns a conflict result without executing.
+3. **Outcomes:** define EXECUTING (IN_PROGRESS), FINAL (cached reply) and INDETERMINATE (the AP abandoned the command, or the session changed before a final reply). For an indeterminate command with a durable effect, the AP reconciles by reading durable state (READ_STATUS, network state or token query). It never replays blindly or assumes failure.
+4. **ID exhaustion:** at ID 65535 the AP starts a new session (HELLO, new epoch per RR-002-06). It never wraps within a session.
+5. **Deadlines:** separate the NC execution bound (§7.4) from the AP retransmission budget (3 × 50 ms). The AP abandons a command only after execution bound + retransmission budget.
+6. **Exactly once:** qualify it as exactly once within one link session for a command whose final reply is cached, and at most once plus reconciliation across sessions.
 
-**Resolution:**
+**Resolution:** Applied 2026-12-18. RPN-HLP HLP-TRN-004 (BUSY not cached, resent without counting a retry; completion bound from first reception; abandon after 3 unanswered retries or completion bound + 150 ms), HLP-TRN-005, HLP-TRN-006 (exact-byte binding, MISMATCH, EXECUTING/FINAL/INDETERMINATE, reconciliation sources, ID exhaustion, exactly-once qualified), §7.4 result code 12 MISMATCH, §8, §9, HLP-V-001. Consequence recorded: a new session after ID 65535 briefly neutralises players (`SAD-057`), so the AP renews when no owner is armed unless a command is needed. Evidence still needed (not a specification change): HLP-V-001.
 
 #### RR-002-08 — NC update loses its ACTIVATE result across reset
 
@@ -298,9 +354,17 @@ success or reissue ACTIVATE automatically from reset cause. Sample and independe
 enforce the physical enable at activation; test absent button, lost replies, power
 cuts, trial rollback and successful confirmation.
 
-**Owner response:**
+**Owner response:** Accept (project owner, 2026-12-18). The reviewer's suggested solution is approved; the Corrector applies it as directed below.
+Corrector direction (RPN-HLP NC_UPDATE; RPN-SAD `SAD-070`; RPN-SRS `SRS-UPD-006`):
+1. **NC-local maintenance:** entry requires no owner armed. Maintenance refuses ARM and suspends automatic selection. Exit is on completion, abort, or AP loss before ACTIVATE; on AP loss the NC discards staging.
+2. **ACTIVATE ordering:** the NC first durably records the target slot, image hash/version and trial state, then sends the ACTIVATE reply, then resets after the reply has transferred.
+3. **Durable outcome:** after reboot, the running slot, version and trial/confirmed/rolled-back state, plus the last activation result, are queryable in HELLO or READ_STATUS. The AP infers success only from this, never from `reset_cause`, and never re-issues ACTIVATE automatically.
+4. **Physical enable:** the NC samples the enable at ACTIVATE and enforces it in its own firmware. Without it, the NC returns ENABLE_REQUIRED.
+5. **Tests:** absent button, each lost reply, power cut at each step, trial rollback and confirmation.
 
-**Resolution:**
+Gate: NC update is not offered in the UI before these tests pass.
+
+**Resolution:** Applied 2026-12-18. RPN-HLP new commands 0x33 READ_NC_UPDATE_STATE and 0x34 NC_MAINTENANCE, NC_UPDATE (physical enable sampled and enforced by the NC; durable activation record, then reply, then reset; outcome only from durable state; no automatic re-activation; NC trial confirmation), HLP-STA-007, §7.8, HLP-V-002; RPN-SAD `SAD-070`; RPN-SRS `SRS-V-012`. Evidence still needed (not a specification change): tests for no button, each lost reply, power cut at each step, rollback and confirmation. Gate kept: NC update is not offered in the UI before they pass.
 
 #### RR-002-09 — Management admission/cleanup across owner and link changes
 
@@ -321,9 +385,17 @@ including which phases can survive an owner change, the limited cleanup operatio
 the NC can perform without AP intent, token reconciliation and error surfacing.
 Cover stop-and-wait interruption in STAGING, WORKING, live READ and CLOSE.
 
-**Owner response:**
+**Owner response:** Accept (project owner, 2026-12-18). The reviewer's suggested solution is approved; the Corrector applies it as directed below.
+Corrector direction (RPN-HLP §§5, 7.4, 7.8; RPN-PS §§7–8):
+1. **Lifecycle:** the NC holds a lifecycle per admitted management operation: OPEN (admission checked once, token issued), STAGING or live READ, WORKING, CLOSE. Admission at OPEN, together with defined abort triggers, replaces the per-command STATE check. `NODE_SERVICE` live-READ permission covers its whole OPEN/QUERY/CLOSE envelope.
+2. **Abort triggers:** an owner change involving the target adapter (REVOKE or ARM of it), or AP loss, aborts operations in STAGING or live READ. An operation in WORKING runs to completion because it cannot be interrupted safely; the NC polls its token to the final result. The NC performs abort/CLOSE and handle release by itself, without AP intent.
+3. **Results:** the NC keeps each result for READ_STATUS, and the UI surfaces it. Operations on adapters not involved in the change continue.
+4. **Arbitration:** automatic selection takes precedence over non-WORKING management and is not delayed by an export. It does not ARM an adapter with a WORKING persistent operation until that completes, consistent with the PS ARM precondition.
+5. **Tests:** interruption in STAGING, WORKING, live READ and CLOSE by an owner change, by automatic selection and by AP loss.
 
-**Resolution:**
+Rationale: this is the simplest rule that keeps ownership timing independent of storage operations. A user-visible consequence: an export from an adapter that gains or loses ownership is aborted and can be retried.
+
+**Resolution:** Applied 2026-12-18. RPN-HLP §7.8 management-operation lifecycle (phases, admission once at OPEN, abort triggers, NC cleanup, outcome in REPLY `detail`, arbitration with automatic selection), §7.4 NODE_SERVICE allowed column and `detail`, new HLP-V-005; RPN-SAD new `SAD-080`; RPN-SRS `SRS-V-015`. User-visible consequence recorded in SAD-080: an export from an adapter that gains or loses ownership is aborted and can be retried. Evidence still needed (not a specification change): HLP-V-005.
 
 #### RR-002-10 — PS CAPS minor 1 exceeds the Fast-class margin
 
@@ -344,9 +416,15 @@ preserve minor 0, stop at the bound without a terminator probe, and add positive
 minor-1 boundary vectors/tests for 32-byte names and a full list, plus rejection
 under minor 0 and invalid UTF-8/duplicate keys.
 
-**Owner response:**
+**Owner response:** Accept (project owner, 2026-12-18). The reviewer's suggested solution is approved; the Corrector applies it as directed below.
+Corrector direction (RPN-PS `PS-TIMING`, CAPS, §9; RPN-SAD `SAD-013/045`):
+1. **Timing class:** CAPS kind 6 moves to the existing Short class. It is 363.75 µs including request and guard and fits after the maximum INPUT. Other CAPS kinds stay Fast.
+2. **Minor 0:** behaviour is unchanged, including rejection of kind 6.
+3. **SAD-013:** make the 64-entry statement per kind (kind 6 allows up to 1024 entries).
+4. **NOT_FOUND:** NOT_FOUND terminates a list except when the list reaches its bound. After index 1023 the NC stops without probing 1024.
+5. **Vectors and tests:** add positive minor-1 boundary vectors (a 32-byte name and a full 1024-entry list) and rejection tests (kind 6 under minor 0, invalid UTF-8, duplicate keys).
 
-**Resolution:**
+**Resolution:** Applied 2026-12-18. RPN-PS §4 PS-TIMING (CAPS kind 6 in the Short class; class of a CAPS request is its kind's; cycle-budget row 31/68 bytes, 0.25/0.37 ms; fits after a timed-out maximum INPUT), §5 CAPS (a list reaching its last allowed index ends without a probe), §9 conformance tests, Appendix A two new vectors (minor-1 kind 6 index 1023 with a 32-byte name; refusal under minor 0); RPN-SAD `SAD-013`. Minor 0 unchanged; wire version stays 1.1. Review script updated for minor-1 vectors.
 
 ### Electrical, platform and product integration
 
@@ -368,9 +446,16 @@ powered downstream topology for concurrent operation, or reconcile test and usag
 constraints explicitly with the owner. Define power, overcurrent isolation,
 hot-plug and bandwidth for the selected fixture.
 
-**Owner response:**
+**Owner response:** Accept (project owner, 2026-12-18). The reviewer's suggested solution is approved; the Corrector applies it as directed below.
+**Owner decision (2026-12-18):** relax `SRS-CFG-004`. A USB flash drive may use a free USB port only if one is available; four ports for four HID input devices take priority over USB media. No external USB hub and no fifth port are added.
+- When all four ports carry input devices, USB-media operations are unavailable, and the UI says that a port must be freed.
+- Split `ICD-VER-018`: four HID devices on the four ports without a drive, and a separate case with fewer HID devices plus a drive, including live export concurrent with input.
+Corrector direction (in addition):
+1. Keep four VL805 root ports with switched 500 mA VBUS (`SAD-059`).
+2. Make `ICD-VER-018` consistent with `SRS-CFG-004`.
+3. Specify the tested fixture's power, per-port overcurrent isolation, hot-plug and low/full-speed bandwidth behaviour.
 
-**Resolution:**
+**Resolution:** Applied 2026-12-18 with the owner's decision. RPN-SRS `SRS-CFG-004`; RPN-SAD `SAD-047`, `SAD-059`, §8 USB drive; RPN-ICD `ICD-PWR-001` (no external hub), `ICD-HUB-001` USB host row, `ICD-VER-018` (case 1 four HID devices, case 2 three HID devices with a drive and live export, case 3 UI message); RPN-SRS `SRS-V-002`, `SRS-V-006`. Evidence still needed (not a specification change): ICD-VER-018/019 fixture results.
 
 #### RR-002-12 — The 73% estimate is not a worst-case input qualification
 
@@ -391,9 +476,16 @@ fault-test envelope (including reverse polarity, duration, current and recovery)
 Obtain worst-case component budgets; measure rail regulation, transients, fault
 isolation and temperature from minimum input through startup and hot-plug.
 
-**Owner response:**
+**Owner response:** Accept (project owner, 2026-12-18). The reviewer's suggested solution is approved; the Corrector applies it as directed below.
+Corrector direction (RPN-ICD `ICD-PWR-001`, `ICD-VER-025`; RPN-SAD `SAD-049`):
+1. **Supply:** keep 12 V 3 A centre-positive.
+2. **Input range:** specify an operating range at the hub jack of at least 12 V ±10 % (10.8–13.2 V), including cable drop.
+3. **Fault envelope:** reverse polarity of the nominal supply for an unlimited duration without damage. An overvoltage of at least 20 V (commonly mis-mated barrel adapters) for an unlimited duration, with protective shutdown, no damage, and automatic recovery when a correct supply is restored.
+4. **Worst-case budget:** use maximum datasheet values, not typical values: the CM4 maximum, four VBUS ports at their limit, the display, fan, NC and VL805, and NET_PWR at its 450 mA limit. Use buck efficiency at worst load and minimum input. The input must stay within 36 W with stated margin. If it does not, raise it to the owner; changing the supply is an owner decision.
+5. **5 V fault containment:** a hub 5 V-rail fault must not propagate to the bus via the NET_PWR path. Specify overvoltage containment and verify it with an injected rail fault.
+6. **Measurements** (extend `ICD-VER-025`): rail regulation, transients from simultaneous VBUS inrush, fan start and NET_PWR current limit, fault isolation and temperature, from minimum input through start-up and hot-plug.
 
-**Resolution:**
+**Resolution:** Applied 2026-12-18. RPN-ICD `ICD-PWR-001` (estimate marked nominal; operating range 10.8–13.2 V; fault envelope: reverse polarity and 20 V indefinitely, shutdown and automatic recovery; worst-case budget method with escalation to the owner above 36 W; 5 V fault containment for NET_PWR), `ICD-VER-025`. Evidence still needed (not a specification change): worst-case component budget and SAD-PROTO-007/ICD-VER-025 measurements before the input protection and converter are selected.
 
 #### RR-002-13 — Partial-power behaviour needs a complete hub interface contract
 
@@ -416,9 +508,14 @@ Define display connector/pinout, control bus, device-tree mapping and cable;
 verify both partial-power directions, floating inputs, UART logging and short/
 disconnected display without loss of input.
 
-**Owner response:**
+**Owner response:** Accept (project owner, 2026-12-18). The reviewer's suggested solution is approved; the Corrector applies it as directed below.
+Corrector direction (RPN-ICD `ICD-LINK-001`, `ICD-UI-001`, `ICD-VER-032/033`):
+1. **Pin/power-state table:** add a table for every hub-link signal (SCK, MOSI, MISO, CS, DATA_READY, NC_RESET, UART TX/RX). For each, give: voltage domain, permitted driver, idle pull owner and value, reset and boot defaults, leakage and back-power path with limits, and clamp/series elements. Cover the states both powered, AP off/NC on, AP on/NC off, either in reset or boot, and AP hung. MISO is high-impedance whenever CS is deasserted.
+2. **Bidirectional test:** extend `ICD-VER-033` to both partial-power directions, floating inputs, and UART logging while either side is down.
+3. **Display:** specify the CM4 DSI connector and lane count, touch I²C and control signals, CM4 pins, device-tree overlay and cable, all as required by R53 and the current Raspberry Pi documentation (not assumed). Supply the display from a switched, current-limited branch. Use a touch/control bus not shared with any function in the input path.
+4. **Display fault test:** a shorted or disconnected display does not interrupt input.
 
-**Resolution:**
+**Resolution:** Applied 2026-12-18. RPN-ICD `ICD-LINK-001` (power-states row and new pin/power-state table for CS, SCK, MOSI, MISO, DATA_READY, NC_RESET, UART TX/RX), `ICD-UI-001` (DSI port, lanes, touch I²C and control per R53 recorded in the schematic; switched, current-limited display branch; touch bus not shared with the input path), `ICD-VER-033` (both directions, floating inputs, UART), new `ICD-VER-035` (display isolation); RPN-SRS `SRS-V-016`. Resistor values remain P for the schematic. Evidence still needed (not a specification change): ICD-VER-033/035.
 
 #### RR-002-14 — Accessible CM4 USB does not by itself select USB boot
 
@@ -439,9 +536,15 @@ sequencing usable without Linux and without changing the NC button's meaning.
 Specify USB-C role/power wiring and test provisioning and recovery with a
 blank eMMC, failed EEPROM boot path and a connected host in both power orders.
 
-**Owner response:**
+**Owner response:** Accept (project owner, 2026-12-18). The reviewer's suggested solution is approved; the Corrector applies it as directed below.
+Corrector direction (RPN-ICD `ICD-HUB-001`; RPN-SAD `SAD-059/069/076`). Choice: **hardware sequencing, with no new user control.**
+1. **USB-boot selection:** when a host is connected to the service port, its VBUS pulls `RPI_nBOOT` low through a simple hardware stage, within 2 ms of the hub's +5 V rising. The CM4 then enters USB boot. With no host connected, the CM4 boots normally from eMMC. This works without Linux, keeps the recovery button's meaning, and keeps the decided "touchscreen and recovery button only" control set. Consequence: a host connected at power-up always enters USB boot; document this in the service procedure.
+2. **USB-C role:** device role (UFP) only, with Rd on CC1/CC2. The hub never sources VBUS on this port. Host VBUS is used only for sensing, through a high-impedance path. No back-feed is permitted between host VBUS and the hub 5 V rail in either direction.
+3. **Tests:** blank eMMC, failed EEPROM boot path, host connected before and after hub power, and host connected while running (no reset or change of boot).
 
-**Resolution:**
+Fallback: if the 2 ms sequencing cannot be qualified, the Corrector raises an internal service jumper as an owner decision. It does not add an external control.
+
+**Resolution:** Applied 2026-12-18. RPN-ICD `ICD-HUB-001` service-port row (UFP-only USB-C with Rd, no VBUS sourcing; host VBUS pulls RPI_nBOOT low within 2 ms; no back-feed; fallback internal jumper raised to the owner), `ICD-PLAT-002`, new `ICD-VER-034`; RPN-SAD `SAD-069`; RPN-SRS `SRS-HW-010`, `SRS-V-012`. Evidence still needed (not a specification change): ICD-VER-034 qualification of the 2 ms sequencing; the circuit is P.
 
 #### RR-002-15 — Console electrical evidence gates remain open
 
@@ -465,9 +568,21 @@ including partial power/shorts, switchable direction, isolation, slot timing
 and neutralisation on every active port. Explicitly record the safe test sequence
 for establishing unknown quantities.
 
-**Owner response:**
+**Owner response:** Accept (project owner, 2026-12-18). The reviewer's suggested solution is approved; the Corrector applies it as directed below.
+Corrector direction (RPN-ICD `ICD-CON-001`, `ICD-QUAL-001`, annexes A–J):
+1. **Inherited gates:** keep every inherited electrical gate (REVIEW-001 RR-001-003/014/023/028/029/031..034).
+2. **Per-annex limits table:** give each numeric limit (thresholds, abs-max, skew, pull/rise, current) with a primary source, revision and retrieval date, or mark it "to be measured" with its fixture method. Secondary sources remain leads only.
+3. **Safe test sequence** (record in `ICD-QUAL-001`):
+   1. Passive high-impedance characterisation of the console port, with nothing driving.
+   2. The adapter against a fixture or console simulator, including partial power, shorts and direction switching.
+   3. Current-limited connection to original hardware with the adapter's outputs high-impedance.
+   4. Driven tests, including slot timing and neutralisation on every active port.
+4. **Named evidence items:** Saturn handshake, Dreamcast Maple presence and electrical behaviour, PlayStation ACK/multitap, and GameCube keyboard identity.
+5. **Annex J:** qualify return paths, domains and reverse current for multiple console supplies. Do not assume a shared supply.
 
-**Resolution:**
+Gate: no original-hardware connection before the applicable gates pass.
+
+**Resolution:** Applied 2026-12-18 as a specification rule; the per-annex data cannot be applied. RPN-ICD `ICD-CON-001` new Limits field (source, revision, date and flag, or "to be measured" with fixture and method), `ICD-QUAL-001` safe test sequence and named evidence items (Saturn handshake, Maple presence and electrical behaviour, PlayStation ACK and multitap, GameCube keyboard identity, Xbox supply domains), Annex J supply domains. Not applied: populating each annex's limits table with primary sources, because those sources and measurements are not available; this remains evidence. Gates kept: every inherited REVIEW-001 electrical gate; no original-hardware connection before the applicable gates pass.
 
 #### RR-002-16 — VL805 firmware and electrical implementation lack primary evidence
 
@@ -487,9 +602,13 @@ design, confirm the standalone EEPROM image, four-port configuration and
 redistribution terms, and qualify per-port current limit/OC signalling, no reverse
 VBUS feed and recovery independently. Keep record of the source and revision.
 
-**Owner response:**
+**Owner response:** Accept (project owner, 2026-12-18). The reviewer's suggested solution is approved; the Corrector applies it as directed below.
+Corrector direction (RPN-SAD `SAD-059`; RPN-ICD `ICD-HUB-001`, `ICD-REF-001`):
+1. **Primary evidence:** obtain VIA's revision-controlled electrical datasheet and reference design, under NDA if required. Confirm the standalone EEPROM image, the four-port configuration and the redistribution terms. Record source and revision in `ICD-REF-001`.
+2. **SAD-059 status:** mark the VL805 "selected, pending primary evidence"; schematic and firmware procurement stay blocked until then. If the evidence or redistribution terms cannot be obtained, raise it to the owner, because controller selection is an owner decision.
+3. **Qualification:** per-port current limit and overcurrent signalling, no reverse VBUS feed, and recovery.
 
-**Resolution:**
+**Resolution:** Applied 2026-12-18. RPN-SAD `SAD-059` (VL805 selected pending primary evidence; selection returns to the owner if evidence or terms are unavailable); RPN-ICD `ICD-HUB-001` USB host row, `ICD-VER-019` (no reverse VBUS, recovery), new source R55 (unversioned product page). Not applicable in this cycle: VIA's datasheet, reference design, EEPROM image and redistribution terms were not obtained. Gate kept: VL805 schematic, firmware procurement and provisioning sign-off.
 
 #### RR-002-17 — RS-485 load is outside the named part's recommended range
 
@@ -508,9 +627,18 @@ therefore not established; nominal 0.22 V bias does not close loaded worst case.
 driver specification before selecting a part. Qualify common mode, drive swing,
 edge margin, idle bias and protection at maximum installation/load.
 
-**Owner response:**
+**Owner response:** Accept (project owner, 2026-12-18). The reviewer's suggested solution is approved; the Corrector applies it as directed below.
+Corrector direction (RPN-ICD `ICD-NET-001/002`, `ICD-VER-020/031`, `ICD-REF-001` R40):
+1. **Withdraw the claim** that ISO3088 meets the specified topology.
+2. **Worst-case load:** compute the differential load from both terminations at tolerance, the bias network, and the maximum unit loads (hub plus 10 adapters).
+3. **Termination and transceiver:** choose them so the worst-case load is within the transceiver's specified range, as close as practical to the 100 Ω ±15 % cable.
+   - Preferred path: keep an ISO3088-class part and raise the terminations (for example to 120 Ω), if signal-integrity measurement at 8 Mbit/s on the maximum trunk shows positive edge and sampling margin.
+   - Otherwise: select a transceiver specified for the lower load.
+4. **Requalify:** idle bias (≥ 0.2 V), drive swing (≥ 1.5 V), common mode, edge margin and protection at maximum installation, with the `ICD-VER-020/031` thresholds unchanged.
 
-**Resolution:**
+Gate: bus termination/transceiver qualification stays blocked until this is done.
+
+**Resolution:** Applied 2026-12-18. RPN-ICD `ICD-NET-001` termination row (value chosen with the transceiver for the worst-case load; 2 × 100 Ω not used; preferred path and alternative), bias row, transceiver row (ISO3088 compliance claim withdrawn), `ICD-VER-031`. Evidence still needed (not a specification change): worst-case load calculation and ICD-VER-020/031 measurements. Gate kept: bus termination and transceiver qualification.
 
 #### RR-002-18 — Startup and AP update have no measurable boot/commit contract
 
@@ -534,9 +662,20 @@ and validated retained schema or rollback on migration. Test orderly shutdown
 where offered and abrupt removal at each relevant commit point, without requiring
 hold-up or a shutdown command.
 
-**Owner response:**
+**Owner response:** Accept (project owner, 2026-12-18). The reviewer's suggested solution is approved; the Corrector applies it as directed below.
+Corrector direction (RPN-SRS `SRS-REL-005`, `SRS-OWN-010`; RPN-SAD `SAD-069`):
+1. **Start-up milestone:** from power-on until the first controller state from an attached controller is present at the adapter's console connector. The 20 s requirement is kept.
+   - Automatic fixture: automatic selection enabled, console on and active, controllers attached or bonded before power-on.
+   - Manual fixture: identical, except owner selection is injected at the instant the UI first accepts input. This excludes human decision time but not arming.
+   - Cold boot never restores live controls without arming.
+2. **Initial 8 GB layout budget:** boot A/B 256 MiB each, root A/B 2 GiB each, data 1 GiB, update staging 2 GiB, remainder reserve. The Corrector adjusts sizes to measured image sizes and records them.
+3. **Trial boot:** a new image boots as a trial using the Raspberry Pi firmware's A/B trial-boot mechanism or a boot counter. Either must be qualified, not assumed.
+4. **Commit and rollback:** commit only when the milestone is reached and the link, input and UI services stay healthy for a defined period, which the Corrector sets. A watchdog reset or power loss during the trial boots the previous slot.
+5. **Durable write points:** a journaling data partition. Each write is temp, fsync, rename, then directory fsync. NC-authoritative data (roster, automatic selection) is written only on the NC (`SAD-068`).
+6. **Schema migration:** each schema is versioned. Migration writes a new-version copy and keeps the old one until commit; rollback uses the old copy. Document that changes made during a failed trial are lost on rollback.
+7. **Tests:** abrupt power removal at every commit point (staging, trial boot, commit, configuration write, migration), and orderly shutdown where offered. No hold-up and no shutdown command are required.
 
-**Resolution:**
+**Resolution:** Applied 2026-12-18. RPN-SAD §8 new "Application-processor start-up, update and commit" (milestone and both fixtures, initial 8 GB layout, trial boot and commit, durable writes, schema migration, power-fail points), `SAD-069`, `SAD-PROTO-008`; RPN-SRS `SRS-REL-005`, `SRS-V-012`, `SRS-V-016`. Evidence still needed (not a specification change): trial-boot mechanism qualification and SAD-PROTO-008 measurements; partition sizes are an initial budget to be adjusted to measured images.
 
 ### Verification, input and document control
 
@@ -562,9 +701,18 @@ V-010/015/016/018 as applicable, and part/image inspection to appropriate rows.
 Retain ICD-VER-025 in V-014, ICD-VER-032 in V-017, and ICD-VER-033 in V-016;
 define pass counts rather than just reporting errors in the signal test.
 
-**Owner response:**
+**Owner response:** Accept (project owner, 2026-12-18). The reviewer's suggested solution is approved; the Corrector applies it as directed below.
+Corrector direction (RPN-SRS §9; RPN-ICD `ICD-VER-*`; RPN-HLP `HLP-V-*`). Map every criterion explicitly:
+- **V-007:** every supported USB input class, under both load profiles.
+- **V-017:** a test of the link abstraction, and a criterion of no transfer without cause over a measured window.
+- **V-002/006:** the host fixture. V-006 lists the `ICD-VER-018` cases individually.
+- **Persisted fields:** every persisted field (including automatic selection and pairings) is assigned to V-010, V-015, V-016 or V-018 as applicable.
+- **Inspection rows:** add rows for the HW-005 CM4 variant and the touch/driver boundary.
+- **V-004:** define the inspection of the Linux boot/login exceptions.
+- **Retained mappings:** `ICD-VER-025` in V-014, `ICD-VER-032` in V-017, `ICD-VER-033` in V-016.
+- **Signal test:** define pass counts (zero errors over a stated number of transfers).
 
-**Resolution:**
+**Resolution:** Applied 2026-12-18. RPN-SRS `SRS-V-002` (host fixture, BT fixtures), `SRS-V-004` (Linux image inspection defined), `SRS-V-006` (ICD-VER-018 cases, ICD-VER-019, CM4 variant and touch/driver inspection), `SRS-V-007` (every USB class, both profiles), `SRS-V-008`, `SRS-V-010` (every SRS-CFG-002 field), `SRS-V-012`, `SRS-V-015`, `SRS-V-016`, `SRS-V-017` (no transfer without cause; link abstraction), `SRS-V-018`; ICD-VER-025 kept in V-014, ICD-VER-032 in V-017, ICD-VER-033 in V-016; RPN-ICD `ICD-VER-032` pass count (zero failures over at least 600,000 transfers).
 
 #### RR-002-20 — Bluetooth and kernel HID acceptance need reproducible evidence
 
@@ -587,9 +735,16 @@ output capability by transport, and pairing/removal/reconnect/loss across servic
 restart and full player load. Mark untested wheel classes as unqualified, not
 necessarily unsupported; preserve the bounded post-detection bus path.
 
-**Owner response:**
+**Owner response:** Accept (project owner, 2026-12-18). The reviewer's suggested solution is approved; the Corrector applies it as directed below.
+Corrector direction (RPN-SAD `SAD-022/060/067`, `SAD-MAP-*`; RPN-SRS `SRS-V-002/011/018`):
+1. **Device-specific handlers:** keep Linux kernel HID drivers as the only device-specific handlers.
+2. **Fixtures and inventory:** check in a descriptor/report fixture for each corpus device. Add an inventory of kernel version, configuration, drivers and device firmware versions. Include negative devices.
+3. **Output capability:** add a per-transport table of which rumble, LED and force effects are delivered, Bluetooth reference path included.
+4. **Representation limits:** document six-key rollover and two pedals on a combined axis.
+5. **Wheel wording:** replace "racing wheels need the USB path" with "wheel classes not tested on a transport are unqualified on it".
+6. **Tests:** pairing, removal, reconnect and loss across BlueZ/input service restart and at full player load, preserving the bounded post-detection bus path.
 
-**Resolution:**
+**Resolution:** Applied 2026-12-18. RPN-SAD `SAD-MAP-001` (wheel wording: untested classes unqualified on a transport, not unsupported; checked-in fixtures and kernel/driver/firmware inventory; negative devices; output capability by transport), `SAD-MAP-003` (representation limits: six-key rollover, combined pedal axis, clutch, feedback by device and transport); RPN-SRS `SRS-V-002`, `SRS-V-018`. Kernel HID drivers remain the only device-specific handlers. Evidence still needed (not a specification change): fixtures and the inventory themselves.
 
 #### RR-002-21 — Distribution evidence should cover the complete Linux image
 
@@ -608,9 +763,14 @@ licences, notices, source-offer obligations where applicable and binary
 redistribution permission. Apply it to the shipped image and provisioning
 bundle; the docs/tools licence statement is not the licence for those binaries.
 
-**Owner response:**
+**Owner response:** Accept (project owner, 2026-12-18). The reviewer's suggested solution is approved; the Corrector applies it as directed below.
+Corrector direction (RPN-SRS `SRS-LIC-001`, `SRS-V-015`; README Licence):
+1. **Release inventory:** require one for each shipped hub image and provisioning bundle. It lists component, version, provenance, licence, notices, any source-offer obligation and binary redistribution permission. It covers the kernel and modules, BlueZ, userspace, Raspberry Pi boot and wireless firmware, SWUpdate and the VL805 firmware.
+2. **README:** state that the repository licence covers the docs and tools only.
 
-**Resolution:**
+Gate: no image is published until its inventory is complete. VL805 firmware redistribution depends on RR-002-16.
+
+**Resolution:** Applied 2026-12-18. RPN-SRS `SRS-LIC-001` (release inventory for each distributed image, bundle and firmware release), `SRS-V-015` (inventory inspection); README Licence (repository licence covers documentation and tools only). Gate kept: no hub image is published until its inventory is complete; VL805 firmware redistribution depends on RR-002-16.
 
 #### RR-002-22 — Feedback recovery lacks a persistent-output fence
 
@@ -629,9 +789,15 @@ such as keyboard LEDs when STOP/NOTIFY is lost and heartbeat is delayed.
 and owner epoch/restart; reconcile it from the NC summary, bound queued event
 age, and test lost STOP, swapped devices and NC/AP service restarts.
 
-**Owner response:**
+**Owner response:** Accept (project owner, 2026-12-18). The reviewer's suggested solution is approved; the Corrector applies it as directed below.
+Corrector direction (RPN-HLP §§6, 7.5–7.7; RPN-SAD `SAD-FB-001`):
+1. **Output fence:** the AP tags each feedback effect and persistent output with (player binding, NC epoch per RR-002-06, owner generation). On any change it stops the affected effects and restores persistent outputs, such as keyboard LEDs, to their default.
+2. **Reconciliation:** the AP reconciles the fence from the NC binding/state summary.
+3. **Queued events:** the AP discards a queued FEEDBACK older than a stated bound, no greater than the effect's maximum duration.
+4. **STOP:** STOP stays unretried. The fence plus bounded effect duration are the recovery.
+5. **Tests:** lost STOP, swapped devices, NC restart and AP service restart.
 
-**Resolution:**
+**Resolution:** Applied 2026-12-18. RPN-HLP §7.7 (event older than its duration discarded at the NC or AP; FEEDBACK_STOP unretried; output fence on binding, NC epoch and generation, checked on every NC HEARTBEAT, lock LEDs restored), HLP-STA-002/005, §9 counter 9, HLP-V-001; RPN-SAD §7; RPN-SRS `SRS-V-008`. Evidence still needed (not a specification change): HLP-V-001 and SRS-V-008 tests.
 
 #### RR-002-23 — Specify real-time heartbeat and malformed-transfer accounting
 
@@ -656,9 +822,15 @@ Separate no-message/unready, truncated, malformed, CRC-failed and old frames;
 specify checks and counters in order. Resend only eligible announcements/control
 messages and use the latest complete state rather than a stale STATE retransmit.
 
-**Owner response:**
+**Owner response:** Accept (project owner, 2026-12-18). The reviewer's suggested solution is approved; the Corrector applies it as directed below.
+Corrector direction (RPN-HLP §§4, 6, 8–10; RPN-SRS `SRS-LINK-004/005`):
+1. **Real-time loss acceptance:** keep 10/50 ms nominal. Loss is declared no earlier than 50 ms and no later than 50 ms + specified clock tolerance + timer-check granularity (≤ 1 ms).
+2. **Timestamp origin:** the end of the last valid message on the wire (CS deassertion).
+3. **AP-loss neutralisation acceptance:** that bound + dispatch + the 2 ms NC-to-adapter path. It is not the USB detection timer, and must not be used as one.
+4. **Frame classification order:** no message or not ready (uncounted); length/bounds check; truncated; malformed sync or header; CRC failed; old or duplicate sequence. Each class after the first has its own counter.
+5. **Retransmission:** STATE is never retransmitted; the next complete current STATE is used. Only eligible announcements and control messages are resent. Remove the contradictory sentences.
 
-**Resolution:**
+**Resolution:** Applied 2026-12-18. RPN-HLP HLP-FRM-001 (classification order with one counter each), message-format sync row, HLP-FRM-004 (cut-short STATE/HEARTBEAT replaced with current content and the same sequence number; others resent), HLP-STA-003 (real-time loss 50–51.5 ms from CS deassertion), HLP-STA-004 (AP-loss neutral at the adapter within 53.5 ms, distinct from USB detection), §8, §9 (counters 11 and 12; READ_LINK_DIAGNOSTICS 56 bytes), HLP-V-001/002. Review script updated. Evidence still needed (not a specification change): HLP-V-001/002.
 
 #### RR-002-24 — Register and companion metadata drift
 
@@ -680,9 +852,14 @@ an explicit classification convention rather than equating maturity with F/D.
 the provisional details, and make README/process companion treatment and the
 classification convention explicit in document control.
 
-**Owner response:**
+**Owner response:** Accept (project owner, 2026-12-18). The reviewer's suggested solution is approved; the Corrector applies it as directed below.
+Corrector direction:
+1. **SAD §11:** cite HLP §7.2 for STATE instead of `SAD-PRP-007`.
+2. **ICD-HUB-001:** scope the maturity flags: E for the established electrical choices, P only for the provisional details named in `ICD-LINK-001`.
+3. **Companion treatment:** RVP phase 2 states that engineering specifications list the other five specifications, and that README lists all six plus RVP. README states it has no own revision and follows the set.
+4. **Classification:** each specification states its F/D classification rule for `shall` statements, separately from maturity flags (E/P/O). ICD and PS need an explicit statement.
 
-**Resolution:**
+**Resolution:** Applied 2026-12-18. RPN-SAD §11 Controller state row cites RPN-HLP §7.2; RPN-ICD `ICD-HUB-001` hub-link rows E with provisional details P, flag scope stated, classification paragraph; RPN-PS §1 classification paragraph (D); RPN-RVP Phase 2 companion-list row and date; README Document control (no own revision; companion and classification convention).
 
 #### RR-002-25 — Capacity policy needs explicit treatment of indivisible hardware
 
@@ -701,39 +878,61 @@ boot code and runtime storage. GPIO/DMA headroom does not close these budgets.
 the 70% rule, provide pin mux and IRQ/DMA schedule, and size RAM and A/B flash
 with a map and a worst-case load measurement before freezing the MCU variant.
 
-**Owner response:**
+**Owner response:** Accept (project owner, 2026-12-18). The reviewer's suggested solution is approved; the Corrector applies it as directed below.
+Corrector direction (RPN-SAD `SAD-018/019/026`, `SAD-PRP-008`; RPN-ICD `ICD-HUB-001`, Annex J):
+1. **70 % rule:** it applies to divisible resources (GPIO, DMA, PIO state machines, SRAM, flash, CPU time). An indivisible controller instance (PL011, USB controller) may be fully allocated when its allocation is fixed by design; record it as a named exception per instance.
+2. **Allocation detail:** provide the NC and Xbox pin mux and the IRQ/DMA schedule.
+3. **Memory maps:** an SRAM map, and a flash map for the RP2354A 2 MB covering boot, NC slots A/B, configuration store and runtime storage.
+4. **Measurement:** measure worst-case load before freezing the MCU variant. If flash or RAM cannot meet 70 %, select a larger RP2350-family variant or external flash.
 
-**Resolution:**
+**Resolution:** Applied 2026-12-18. RPN-SAD `SAD-026` (70 % rule for divisible resources; named exceptions for indivisible instances), `SAD-PRP-008` (SRAM and flash maps, pin mux, IRQ/DMA schedule, measurement before freezing the variant); RPN-ICD `ICD-CON-001` Resources field, `ICD-HUB-001` resource table (UART 2/2 exception, flash row, freeze conditions), Annex J resources (USB 1/1 exception). Evidence still needed (not a specification change): SRAM and flash maps, pin mux, IRQ/DMA schedule and worst-case load measurement. Gate kept: signing the NC and Xbox resource budgets.
 
 ## 4. Disposition table
 
 | ID | Owner decision | Resolution | Status |
 |---|---|---|---|
-| RR-002-01 | | | Open |
-| RR-002-02 | | | Open |
-| RR-002-03 | | | Open |
-| RR-002-04 | | | Open |
-| RR-002-05 | | | Open |
-| RR-002-06 | | | Open |
-| RR-002-07 | | | Open |
-| RR-002-08 | | | Open |
-| RR-002-09 | | | Open |
-| RR-002-10 | | | Open |
-| RR-002-11 | | | Open |
-| RR-002-12 | | | Open |
-| RR-002-13 | | | Open |
-| RR-002-14 | | | Open |
-| RR-002-15 | | | Open |
-| RR-002-16 | | | Open |
-| RR-002-17 | | | Open |
-| RR-002-18 | | | Open |
-| RR-002-19 | | | Open |
-| RR-002-20 | | | Open |
-| RR-002-21 | | | Open |
-| RR-002-22 | | | Open |
-| RR-002-23 | | | Open |
-| RR-002-24 | | | Open |
-| RR-002-25 | | | Open |
+| RR-002-01 | Accept (2026-12-18) | HLP §§6–10; SAD-078, SAD-057, SAD §10; SRS-V-016 | Applied – awaiting re-review; evidence gate open |
+| RR-002-02 | Accept (2026-12-18) | SAD-075; HLP §3, §6, §8, §10; ICD-LINK-001, ICD-VER-033 | Applied – awaiting re-review; evidence gate open |
+| RR-002-03 | Accept (2026-12-18) | SAD-079, SAD §5; HLP §6, §7.4, §10; SRS-V-016 | Applied – awaiting re-review; evidence gate open |
+| RR-002-04 | Accept (2026-12-18) | ICD Annex J, ICD-VER-016; SAD-050, SAD-ADAPT-001; AFS-041 | Applied – awaiting re-review; evidence gate open |
+| RR-002-05 | Accept (2026-12-18) | HLP §7.2, §7.4, §8, §10; SAD-077, SAD-PROTO-004; SRS-V-007 | Applied – awaiting re-review; evidence gate open |
+| RR-002-06 | Accept (2026-12-18) | HLP §4, §5, §6, §7.1, §7.3, §10, App. A V2/V3 | Applied – awaiting re-review; evidence gate open |
+| RR-002-07 | Accept (2026-12-18) | HLP §5, §7.4, §8, §9, §10 | Applied – awaiting re-review; evidence gate open |
+| RR-002-08 | Accept (2026-12-18) | HLP §6, §7.4, §7.8, §10; SAD-070; SRS-V-012 | Applied – awaiting re-review; evidence gate open |
+| RR-002-09 | Accept (2026-12-18) | HLP §7.4, §7.8, §10; SAD-080; SRS-V-015 | Applied – awaiting re-review; evidence gate open |
+| RR-002-10 | Accept (2026-12-18) | PS §4, §5, §9, App. A; SAD-013 | Applied – awaiting re-review |
+| RR-002-11 | Accept (2026-12-18) | SRS-CFG-004; SAD-047, SAD-059, SAD §8; ICD-PWR-001, ICD-HUB-001, ICD-VER-018 | Applied – awaiting re-review; evidence gate open |
+| RR-002-12 | Accept (2026-12-18) | ICD-PWR-001, ICD-VER-025 | Applied – awaiting re-review; evidence gate open |
+| RR-002-13 | Accept (2026-12-18) | ICD-LINK-001, ICD-UI-001, ICD-VER-033, ICD-VER-035; SRS-V-016 | Applied – awaiting re-review; evidence gate open |
+| RR-002-14 | Accept (2026-12-18) | ICD-HUB-001, ICD-PLAT-002, ICD-VER-034; SAD-069; SRS-HW-010, SRS-V-012 | Applied – awaiting re-review; evidence gate open |
+| RR-002-15 | Accept (2026-12-18) | ICD-CON-001, ICD-QUAL-001, Annex J (rule); per-annex limits not populated | Partly applied – awaiting re-review; evidence gate open |
+| RR-002-16 | Accept (2026-12-18) | SAD-059; ICD-HUB-001, ICD-VER-019, ICD-REF-001 R55 | Partly applied – awaiting re-review; evidence gate open |
+| RR-002-17 | Accept (2026-12-18) | ICD-NET-001, ICD-VER-031 | Applied – awaiting re-review; evidence gate open |
+| RR-002-18 | Accept (2026-12-18) | SAD §8, SAD-069, SAD-PROTO-008; SRS-REL-005, SRS-V-012, SRS-V-016 | Applied – awaiting re-review; evidence gate open |
+| RR-002-19 | Accept (2026-12-18) | SRS §9 V-002/004/006/007/008/010/012/015–018; ICD-VER-032 | Applied – awaiting re-review |
+| RR-002-20 | Accept (2026-12-18) | SAD-MAP-001, SAD-MAP-003; SRS-V-002, SRS-V-018 | Applied – awaiting re-review; evidence gate open |
+| RR-002-21 | Accept (2026-12-18) | SRS-LIC-001, SRS-V-015; README Licence | Applied – awaiting re-review; evidence gate open |
+| RR-002-22 | Accept (2026-12-18) | HLP §6, §7.7, §9, §10; SAD §7; SRS-V-008 | Applied – awaiting re-review; evidence gate open |
+| RR-002-23 | Accept (2026-12-18) | HLP §4, §6, §7.4, §8, §9, §10 | Applied – awaiting re-review; evidence gate open |
+| RR-002-24 | Accept (2026-12-18) | SAD §11; ICD intro, ICD-HUB-001; PS §1; RVP §4 Phase 2; README | Applied – awaiting re-review |
+| RR-002-25 | Accept (2026-12-18) | SAD-026, SAD-PRP-008; ICD-CON-001, ICD-HUB-001, Annex J | Applied – awaiting re-review; evidence gate open |
+
+**Correction cycle, 2026-12-18 (RPN-RVP section 8).** All 25 accepted responses were
+applied to their authoritative documents: RPN-SRS, RPN-ICD, RPN-SAD, RPN-PS, RPN-HLP and
+RPN-AFS (`AFS-041`, a stale cross-reference of RR-002-04), the README and RPN-RVP. Each
+amended document has a new dated change-history row; no revision or status was changed.
+New identifiers: `SAD-078..080`, `HLP-STS-004`, `HLP-V-005`, `ICD-VER-034..035`, R55,
+HLP result code 12 and commands 0x33/0x34, HLP counters 11..13. No identifier was
+reused or withdrawn. Not applicable in this cycle, with the reason: RR-002-15's per-annex
+limits from primary sources and RR-002-16's VIA documents, because the evidence is not
+available; their rules and gates are in place. After the edits, `check_links.py` (82
+targets, 0 failures) and `recompute.py` passed. `recompute.py` was updated for the
+changed expected results: 28-byte HELLO with regenerated V2/V3, transfer time 276/536 µs
+and overhead budget 24/64 µs, READ_NETWORK_STATE reply 146 bytes, READ_LINK_DIAGNOSTICS
+74 bytes, CAPS kind 6 in the Short class, and two minor-1 PS vectors. The PDFs were
+regenerated with `tools/pdf/build-pdf.sh`. Nothing was committed. "Applied" means the
+specification text changed. Closure, and every qualification test named in a Resolution,
+remain open for the RPN-RVP section 9 re-review.
 
 ## 5. Deferred remarks carried forward
 

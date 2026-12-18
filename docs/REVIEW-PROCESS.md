@@ -5,7 +5,7 @@
 | Document ID | RPN-RVP |
 | Revision | 0.3 |
 | Status | Working process document - not an engineering specification |
-| Date | 2026-12-12 |
+| Date | 2026-12-18 |
 | Applies to | [SRS](SRS.md), [ICD](ICD.md), [SAD](SAD.md), [PS](PS.md), [AFS](AFS.md), [HLP](HLP.md) and [README](../README.md) |
 
 This guide makes a review of the specification set repeatable. It does not change any
@@ -71,7 +71,7 @@ Run these checks; they are cheap and catch cost-effective errors early.
 | Check | How |
 |---|---|
 | Links and anchors | Every Markdown link target and `#anchor` resolves (a small script slugifying headings is sufficient) |
-| Companion lists | Every document lists every other applicable document, and the README table matches |
+| Companion lists | Every engineering specification lists the other five specifications as companions; the README lists all six specifications and this process document; this process document lists the six specifications and the README in its applies-to field. The README and this document are not engineering specifications: the README has no own revision and follows the set, and this document carries its own revision and date |
 | Document control | Revision, status, date and change history updated when a document body or links changed; no duplicate history blocks |
 | Identifiers | Every ID referenced is defined exactly once; retired IDs are not reused; each ID prefix is declared in the SRS identifier rule |
 | Terminology | One term per concept (player, port, route, endpoint, channel, node, adapter); consistent product and spelling variants |
