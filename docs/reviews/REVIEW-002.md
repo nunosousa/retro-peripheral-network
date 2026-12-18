@@ -1071,3 +1071,252 @@ parameters; proprietary VL805 electrical/firmware verification; executable
 conformance or exhaustive unchanged PS schema/identifier audit (scope as stated
 above). No specification edits, PDF regeneration or commit were made; owner
 responses and resolutions are intentionally blank.
+
+## 7. Post-correction re-review addendum — 2026-12-18
+
+| Field | Record |
+|---|---|
+| Role | Reviewer under RPN-RVP §9; not Corrector |
+| Original reviewed baseline | `955d7e65ffda9cd897364361379994c139831dd0` |
+| Corrected baseline | `da21da418457ebe6954750e2b8bd7ef36246003a`; `git status --porcelain=v1 --untracked-files=all` was empty at entry |
+| Comparison | `git diff 955d7e65..da21da4`: README, six specifications and RVP changed; seven PDF binaries changed in the correction commit and were not regenerated or requalified here. `39a57af` records the original review and fixtures. |
+| Disposition inputs | All 25 Owner Accept responses dated 2026-12-18, the corresponding resolutions and the REVIEW-001 carry-forward in §5 above |
+| Scope | Full Phase 2 and Phase 4 desk checks; changed areas and dependencies only in Phases 5–9. No new full traceability phase, executable implementation conformance, hardware tests, measurements, or destructive tests. |
+| Result | **Does not meet exit criteria.** Desk results are not qualification results. |
+
+### 7.1 Closure and evidence by original remark
+
+**Verified** means the accepted specification correction is present and coherent in the
+checked scope; it does not mean the implementation passed. **Incomplete** means there
+is a missing part or an unresolved edge. **Contradicted** means the corrected text or
+a binding dependency permits or requires a conflicting result. An open gate below is
+owned by the project owner pending assignment of the qualification work; none was run.
+Where a remark has no independent evidence gate, broader conformance still applies.
+
+| Remark | Specification assessment | Evidence status and blocked activity |
+|---|---|---|
+| RR-002-01 **S1** | **Incomplete.** HLP §§6–7 and SAD-078 separate link liveness from validated player binding and producer freshness; NC heartbeat carries bindings regardless of traffic. The acceptance timer lacks the real-time allowance and a common start/dispatch definition (RR-002-28/37). | **Open:** HLP-V-002/SRS-V-016, held input with stalled producer, missing unbind/STATE and swap while other traffic and players continue. Blocks armed play through HLP. |
+| RR-002-02 **S1** | **Contradicted.** Automatic reset is gone; HLP §3 requires a current-session UI-triggered NO_OWNER read. Its 100 ms authorization window and AP-only driver do not enforce the accepted live-ownership/hung-AP exclusion (RR-002-26). | **Open:** ICD-VER-033 and HLP-V-002, including automatic arm racing the read, hung output, boot/reset/unpowered GPIO, glitches, stale UI and persistent link failure. Blocks enabling NC_RESET where ownership can be live. |
+| RR-002-03 **S1** | **Incomplete.** SAD-079 covers the four loss cases, freezes new steps, and gates live input until reconciliation. HLP reports a transition byte, but consume-on-read loses the outcome if the reply is lost across sessions; no explicit pending outcome for an AP that returns while the NC is resolving it (RR-002-28). | **Open:** HLP-V-002/SRS-V-016, AP loss at each manual/automatic transition and each amendment; lost ARM/REVOKE replies, both guard paths and return during recovery. Blocks operational route changes, automatic selection and owner switches. |
+| RR-002-04 **S1** | **Contradicted.** Annex J, SAD-050 and AFS-041 withdraw 500/150 µs claims, require measured forwarding and keep the 1 ms ceiling. PS still promises installation before INPUT OK and inhibition before REVOKE OK, while Annex J permits early OK (RR-002-27). | **Open:** ICD-VER-016 plus Annex J deadline, skew, all-port refresh and reverse-current measurements. Blocks connecting the Xbox adapter to an original console for live qualification. |
+| RR-002-05 | **Contradicted.** HLP §8 has both profiles, long-command admission and oldest-entry timestamps; 276/536 µs are correct for the named transfer pairs, not the normal worst case (RR-002-29). | **Open:** HLP-V-003, SAD-PROTO-004/005, SRS-V-007; per-entry aged samples with correlated clocks, both profiles, loaded SPI/DMA and unchanged bus cadence. Blocks scheduling freeze and allocation claims. |
+| RR-002-06 | **Incomplete.** 28-byte HELLO, 40-byte bootstrap (accepted rule is HELLO-sized, not the superseded 32-byte figure), epoch echo, disjoint-minor handling and all-four DEVICE reconciliation are present. Sequence bootstrap and stale/one-sided restart handling are not unambiguous (RR-002-30). | **Open:** HLP-V-002, independent endpoint restarts, reordered/duplicate HELLO, lost final HELLO, immediate reset and disjoint versions. Blocks interoperable restart/negotiation implementation. |
+| RR-002-07 | **Contradicted.** HLP separates BUSY, IN_PROGRESS and INDETERMINATE and forbids ID wrap, but early abandon contradicts the Owner's execution-plus-retransmission rule; argument-only matching and cache replacement leave wrong-command/stale-ID cases (RR-002-31). | **Open:** HLP-V-001, identical/conflicting retries, stale IDs, deadline and durable reconciliation across exhaustion/restarts. Blocks retry and persistent-command clients. |
+| RR-002-08 | **Incomplete.** HLP 0x30/33/34, SAD-070 and V-012 add NC-enforced enable, maintenance, durable activation and rollback. Query lacks unambiguous activation identity, and reset sequencing does not cover all failed delivery paths (RR-002-32). | **Open:** HLP-V-002/SRS-V-012, physical enable refusal, lost/truncated replies, power cuts, confirmation/rollback. Blocks advertising or enabling NC update in the UI. |
+| RR-002-09 | **Incomplete.** HLP §7.8/SAD-080 define admission, cleanup and outcomes, but not a safe bounded cleanup for a WORKING live snapshot or a lost OPEN reply with an unknown PS token (RR-002-33). | **Open:** HLP-V-005/SRS-V-015, owner change/AP loss at every phase, including missing token and link/node reset. Blocks concurrent live export, automatic selection and maintenance. |
+| RR-002-10 | **Verified.** PS §§4–5/9 and SAD-013 put kind 6 in Short, stop at index 1023, and keep minor-0 refusal. Updated vectors and timing verified; inherited kind-0 issue is separate (RR-002-38). | No independent pending gate named in the resolution. PS 1.1 executable parser/scheduler conformance under SRS-V-004 is **open** for implementation acceptance. |
+| RR-002-11 | **Verified.** SRS-CFG-004, SAD-047/059 and ICD specify four input-priority ports, drive only on a free port, no external hub, and the three fixture/UI cases. | **Open:** ICD-VER-018/019; blocks USB topology/fixture sign-off. VL805 procurement/schematic remains separately gated by RR-002-16. |
+| RR-002-12 | **Contradicted.** ICD-PWR-001 marks 73% nominal and adds range/fault budgeting; the new 36 W rule fails to enforce 3 A at 10.8 V and its test does not match allowed safe shutdown or indefinite exposure (RR-002-34). | **Open:** component worst-case budget, SAD-PROTO-007/ICD-VER-025 low-line, inrush, thermal, fault and recovery evidence. Blocks input protection/converter selection and qualification. |
+| RR-002-13 | **Incomplete.** ICD-LINK-001 and ICD-UI-001 now enumerate both-direction partial power, UART, defaults, DSI/touch allocation and display branch isolation. NC_RESET cannot yet meet the powered-hang case (RR-002-26); quantitative isolation details remain provisional. | **Open:** ICD-VER-033/035 and SRS-V-016, power permutations, off-state limits, UART faults, touch/display shorts or removal while input runs. Blocks hub schematic/layout sign-off. |
+| RR-002-14 | **Verified.** ICD-HUB-001/PLAT-002, SAD-069 and SRS-HW-010 specify VBUS-sensed UFP-only recovery, 2 ms nBOOT selection, no reverse feed, no effect while running, and owner-controlled jumper fallback. | **Open:** ICD-VER-034/SRS-V-012, blank eMMC, failed EEPROM path and host/power sequencing. Blocks service connector and recovery mechanism freeze. |
+| RR-002-15 | **Incomplete.** ICD-CON-001/QUAL-001 add the limits rule, staged sequence and named cases; Annex J adds separate port domains. A–J still lack systematic per-limit primary provenance or explicit unknown + fixture/method entries. An unknown can be labelled and assigned a safe method without inventing a measurement. | **Open:** ICD-VER-001..016/026/030 as applicable; thresholds, abs-max, timing/skew, pull/rise and current, Saturn handshake, Maple/presence, PS/PS2 ACK and multitap, GameCube keyboard identity, Xbox return/reverse current and every inherited gate. Blocks translator/power design sign-off and applicable original-hardware connection. |
+| RR-002-16 | **Incomplete.** SAD-059 marks selection pending and ICD adds R55 and VBUS/recovery criteria. R55 is only the unversioned public capabilities page, not VIA's electrical/reference design or EEPROM release/redistribution record. | **Open:** VIA revision-controlled data for rails, sequencing, clocks, pins and VBUS/OC, standalone four-port EEPROM firmware and licence/redistribution rights; ICD-VER-018/019. Blocks VL805 schematic, procurement, provisioning and redistribution sign-off. Return to Owner if evidence/terms cannot be obtained. |
+| RR-002-17 | **Verified.** ICD-NET-001 removes 2 × 100 Ω and the unsupported claim; chosen terminations and transceiver must close load, bias and timing together. 120 Ω is a candidate only. | **Open:** worst-case load and ICD-VER-017/020/031, both terminations/tolerances, eleven receiver loads, far-end amplitude and edge/sampling margin. Blocks bus termination/transceiver qualification. |
+| RR-002-18 | **Contradicted.** SAD-069/§8 and V-012/016 add cold-start fixtures, trial, durable writes and rollback, but the specified partitions do not fit decimal 8 GB even before reserve; fallback depends on an image-specific healthy interval and measured usable capacity (RR-002-35). | **Open:** SAD-PROTO-008/SRS-V-012/016, 20 s fixtures, power cuts through staging/trial/commit/migration, boot recovery and storage capacity. Blocks eMMC layout and bootloader freeze and A/B qualification. |
+| RR-002-19 | **Incomplete.** SRS §9 adds class/profile coverage, host cases, platform/image inspections, persisted fields, abstraction and no-cause measurement; 025/032/033 mappings and 600,000-transfer criterion retained. Loss, corruption and latency acceptance still conflict across layers (RR-002-37/40). | No separate qualification gate for editing the matrix; **matrix sign-off blocked** by the inconsistent criteria. The named verification procedures themselves are unrun. |
+| RR-002-20 | **Verified.** SAD-MAP-001/003 and V-002/018 distinguish unqualified transport classes, require fixture/kernel/driver/firmware and negative cases, and document output and representation limits without project-specific handlers. | **Open:** pinned image, device/driver corpus, pair/reconnect/negative and transport output results. Blocks supported corpus and Linux input image freeze. |
+| RR-002-21 | **Verified.** SRS-LIC-001/V-015 and README distinguish repository licence scope from the complete distribution inventory. | **Open:** per-image/bundle/firmware inventory, notices, sources and redistribution rights including RR-002-16. Blocks hub-image publication or firmware distribution with hardware. |
+| RR-002-22 | **Contradicted.** HLP §7.7 tags outputs and fences them on binding/epoch/owner/generation changes, but AP cannot derive time since NC fetch from this wire record, and the expiry rule applies to zero-duration persistent LEDs (RR-002-36). | **Open:** HLP-V-001/SRS-V-008/SAD-PROTO-009, expired events, lost STOP/NOTIFY, binding swap, NC/AP service restarts and persistent outputs on USB/BT. Blocks physical controller feedback. |
+| RR-002-23 | **Contradicted.** HLP §§4/8/9 add classification order, counters and current STATE after truncation. No-sync corruption is indistinguishable from no message, early header reads and resend precedence are unspecified, and the real-time proof fails (RR-002-37). | **Open:** HLP-V-001/002, SRS-V-016/017, ICD-VER-032/033, drop/duplicate/corruption/truncation and timer/dispatch fault injection. Blocks link fault conformance. |
+| RR-002-24 | **Verified** for the accepted actions: HLP STATE authority, E/P versus F/D, companion convention and README scope. Residual control issue is separate (RR-002-39). | No physical evidence gate; Phase 2 closure remains blocked by the residual issue. |
+| RR-002-25 | **Verified.** SAD-026/PRP-008 and ICD resource rows distinguish divisible limits and named UART/USB exceptions, and retain variant-freeze evidence requirements. | **Open:** NC and all Xbox processors' SRAM/flash maps, pin mux, IRQ/DMA schedule and worst-case load, including simultaneous ports. Blocks NC/Xbox resource sign-off and part freeze. |
+
+### 7.2 Phase 2 — mechanical consistency
+
+- Ran `python3 docs/reviews/REVIEW-002/check_links.py`: **82 local targets, 0 failures**.
+  The fixture checks local paths/images and Markdown anchors; external provenance
+  links are not covered by that count. Primary-source checks are noted below.
+- Compared the control headers and histories for all six specifications: all are
+  RPN IDs, revision 0.3, draft, dated 2026-12-18, with the other five companions and
+  one correction history row each. README lists those six and RVP without claiming
+  its own revision. RVP applies to six plus README with its own date/revision.
+  RVP lacks a history entry for its changed body (RR-002-39).
+- Scanned both baselines for SRS/ICD/SAD/PS/AFS/HLP identifiers in requirement
+  rows, numbered headings, symbolic section and annex titles, ranges, and
+  cross-references. The row/leading-heading probe found 440 distinct tokens before
+  and 447 after; manually separated inventory pointers from definitions (notably
+  ICD-PWR-001/002 and ICD-DBG-001) and prose/historical IDs from unresolved IDs.
+  The seven new definitions are SAD-078..080, HLP-STS-004, HLP-V-005 and
+  ICD-VER-034..035; each has one authoritative definition. No active reuse of
+  withdrawn IDs found. F/D prefix rules and ownership are in SRS §1; numeric
+  opcodes, HLP result 12 and counters 11..13 are separate namespaces.
+- Reviewed player/port/route/endpoint/channel/node/adapter and AP/NC terms across
+  the set. Historical 5 V USB-C hub input, old bus rate and old adapter scope appear
+  in history, not as reinstated decisions. Active baseline is RP2350-family Core,
+  CM4 AP, four players, ten console annexes, 8 Mbit/s bus and 12 V hub. HLP
+  heartbeat table has direction and length swapped for one row; SAD/V-016 retain
+  a different loss deadline; SAD-OPEN-003 reads closed without the live VL805 gate
+  (RR-002-37/39). No duplicate history blocks found. ICD's D default with explicit
+  F exceptions, PS's D default and the other specifications' stated F/D conventions
+  satisfy classification; E/P/O is not a class. **Phase 2 does not pass overall.**
+
+### 7.3 Phase 4 — independent numerical recomputation
+
+- **Preserved fixture evidence.** Executed the two scripts from `39a57af` against
+  an isolated archive of `955d7e65` (including LICENSE): 79 link targets, 0
+  failures; 15 HLP and 96 PS decoded/COBS items verified by the historical
+  fixtures. On corrected text the original recomputation stops in `hlp_vectors`
+  on V2's original 32-byte expectation. That is expected fixture obsolescence,
+  not a regression. The original source, fixtures and history were not edited.
+- **Corrected fixture evidence.** `python3 docs/reviews/REVIEW-002/recompute.py`:
+  CRC-32C `E3069283`, six COBS edge cases, 15 independently packed HLP vectors,
+  V2/V3 40 bytes and CRCs `DCAFF308`/`3638D04F`; 100 PS raw/COBS pairs including
+  two minor-1 frames, plus the minor-0 refusal pair. These checks pass, but
+  re-encoding printed PS bytes does not prove semantic agreement.
+- **Separate checks.** `python3 -B docs/reviews/REVIEW-002/recheck.py` validates
+  fixed prefixes of 12 HLP offset tables and independently checks the PS header
+  and all 99 Appendix A frame bodies against opcode/service length schemas (the
+  100th frame is the §2 bootstrap STATUS). PS INPUT kinds come from route context,
+  not a wire tag; its variable-length shapes were checked, not every semantic value.
+  Reviewed fixed and variable HLP forms: header 8 + CRC 4, IDLE 12 total,
+  HELLO 40, STATE up to 198 (6 + four 45-byte entries plus framing),
+  DEVICE 33–65, COMMAND/REPLY transport ceiling 268 each, NOTIFY 13/15/19/21,
+  HEARTBEAT 16 AP/28 NC, and FEEDBACK/STOP 29/14. Network-state result offsets
+  give `10+6r+3k+1`, at most 128 data/146 total; fourteen diagnostics counters
+  give 56 data/74 total; update-state data 16/34 total. NODE_SERVICE is at most
+  210 each way; NC_UPDATE is at most 208 request/27 reply by the defined PS UPDATE
+  bodies. Verified the control
+  and chunk offsets from the underlying PS field widths (READ/WRITE use 9-byte
+  data overhead, hence 183 bytes max). **Inherited failure:** CAPS kind 0
+  Appendix A response is 28 payload bytes but its schema is 27 (RR-002-38).
+- **Wire and slots.** PS raw/COBS/wire maxima 218/219/220 bytes, 275 µs at
+  8 Mbit/s 8N1; HLP max 268 µs at 8 MHz SPI. For PS worst INPUT, wire 217/53,
+  success 462.5 µs and timeout 496.25 µs. Evaluated all success/timeout
+  combinations following INPUT: FEEDBACK 761.25, STATUS 756.25, max READ 970,
+  max WRITE 996.25 (hypothetical while armed, not admitted) and kind-6 CAPS 860
+  µs. READ is the slowest admitted armed combination; WRITE timeout alone is
+  500 µs. HELLO timeout 382.5 µs; ENUMERATE 201.25 µs per presence window and
+  guard. CAPS kind 6 uses 31/37–68 wire bytes and requires at least 210 µs
+  response timeout, correctly Short, with 363.75 µs timeout exchange. PS 1 ms
+  cadence gives approximately 1.371/2.371 ms to installation with zero/one lost
+  INPUT for the usual install-before-ACK contract, not for unconfirmed Xbox
+  leaves. At one chunk/4 ms, accessory exports of 32/128 KiB take 180/717
+  chunks, 0.720/2.868 s before setup; about 80.8/321.8 ms at maximum READ
+  exchange time in maintenance. HLP nominal non-STATE/STATE pair leaves
+  24 µs including ≥20 µs gap; management leaves 64 µs. Two legal consecutive
+  max STATEs need at least 416 µs, so normal allocation **fails desk proof**.
+- **Clocks and counters.** UART divisor `1+11/64` exactly; worst relative
+  ±100 ppm drift 200.020 ppm, bit 125 ns. RP2350 PL022 slave limit 150/12 =
+  12.5 MHz, so 8 MHz uses 64% of nominal ceiling, not a DMA timing proof.
+  Slow adapter lease plus neutralisation: `(100+1)/.99 = 102.020 ms`; fast NC
+  guard `110/1.01 = 108.911 ms` gives 6.891 ms margin; fast ACK drain at
+  2 ms nominal is 1.980 ms (still above a 1 ms local neutral bound, but not
+  permission to treat early ACK as a confirmed inhibit). HLP real-time loss
+  does **not** close at ±1% (RR-002-37). Counter horizons: u32 AP microseconds
+  71.58 min; at 1 kmessage/s HLP seq wrap/half-range 65.536/32.768 s and
+  command IDs exhaust after 65.535 s; binding reuses after 65,536 changes
+  (no change rate specified); PS u32 transaction IDs at 2,000/s 24.855 d
+  (roll over earlier), and per-port samples at 1,000/s 49.710 d. HLP diagnostic
+  counters saturate; rates, and therefore saturation horizons, vary by fault.
+- **Electrical and simultaneous resources.** Recomputed the all-port GPIO,
+  PIO and DMA figures; entries below are used counts, with PIO/DMA ceilings
+  12/16 per MCU. FRAM 32/128/512-byte payloads transfer in 7.68/28.16/110.08
+  µs at 37.5 MHz with 4 command/address bytes, with contended bounds
+  46.08/496.64 µs. Four FRAM chips consume seven GPIO and each holds three
+  image regions (96 of 128 KiB N64; 384 of 512 KiB VMU).
+
+  | Console / controller | Simultaneous GPIO / available | PIO / DMA used | USB devices on MCU |
+  |---|---:|---:|---|
+  | NES | 16/30 | 2 / 4 | — |
+  | SNES incl. multitap | 18/30 | 3 / 4 | — |
+  | Mega Drive incl. Team Player | 25/48 | 3 / 4 | — |
+  | Saturn | 24/48 | 3 / 4 | — |
+  | N64 | 25/48 | 4 / 6 | — |
+  | GameCube | 18/30 | 4 / 4 | — |
+  | Dreamcast | 33/48 | 4 / 10 | — |
+  | PlayStation | 20/30 | 2 / 4 | — |
+  | PS2 incl. multitap | 25/48 | 3 / 4 | — |
+  | Xbox gateway + 3 leaves | 16/30 + 3 × 6/30 | 0 / 6 + 3 × (0 / 2) | 4 × 1/1, separate domains |
+  | Hub NC | 15/30 | 0 / 6 | 0; UART 2/2 exception |
+
+  Ordinary console-side budget 131 mA at 3.3 V (0.432 W at the loads);
+  Xbox four MCUs alone allocate 240 mA at 3.3 V across ports, not a
+  connector-current claim and not a shared supply. Xbox serialization
+  96 µs minimum consumes at least 48% of the 200 µs refresh interval;
+  no confirmation/endpoint/headroom measurement. Bus loop 0.675 Ω,
+  0.304 V drop at 450 mA and at least 4.792 V far end in the model; 294.4 mA
+  old load allocation. Old 2 × 100 Ω gives 50 Ω before bias/receivers and
+  0.218 V nominal worst-low-supply bias across 50 Ω. New illustrative
+  2 × 120 Ω with nominal bias alone gives 56.95 Ω and about 0.259 V
+  at 5.096 V (before receiver load/tolerances); there is not a closed
+  selected-part budget. Hub allocation 23.5515 W rail, 26.1683 W/2.181 A
+  at 12 V; 2.423 A at 10.8 V, nominal only. The unresolved worst-case
+  parts, connector limits and all-port current/signal margins are not inferred.
+  eMMC partition sum is 7.5 GiB, or 8,053,063,680 bytes, over a nominal
+  8,000,000,000-byte device before reserve and overhead.
+
+**Phase 4 does not pass overall.** The calculations above and the scripts cover
+the published framing/length, timing, timer, counter and resource budget checks.
+They do not certify every PS prose field value against an independent semantic
+golden encoder, or replace component, console and timing evidence.
+
+### 7.4 Changed-area walkthrough — Phases 5–9
+
+| Phase | Desk check and outcome |
+|---|---|
+| 5 — lifecycle | Cold NC still waits BOOT_GUARD before a fresh PS session; HLP restarts do not themselves create a new PS owner. AP restart adopts NC state, neutralises until fresh DEVICE/STATE, and does not restore persisted live input. Steady lease, revoke/drain and lost-reply/guard arithmetic are intact. Replayed first/new HELLO, final HELLO loss, interrupted ARM/amendment, automatic selection between NO_OWNER observation and RUN assertion, lost management reply and powered AP hang as state traces. The gaps are in RR-002-26..33 and 37. UI-service failure alone remains isolated in the design; fault injection was not run. |
+| 6 — electrical | Examined updated console limits rule and qualification sequence against all ten annexes, including NC_RESET, unpowered AP/NC I/O, touch branch, VBUS on both USB interfaces, NET_PWR fault containment and Xbox cross-port domains. Retained all inherited original-hardware gates. Specify a passive sensing setup and current-limited high-Z entry checks before escalating to driven tests; wording about qualification before connection is not permission to attach an unqualified adapter. Xbox cadence, unpowered checks, console current, loading and translator thresholds are not desk approvals. |
+| 7 — input | Checked dependencies of freshness, USB topology, transport corpus and output fence: all four logical players retained, device replacement checked against route capabilities, absent device stays neutral. No new console peripheral mode added. Six-key rollover, pedal/clutch, wheel and feedback reductions are stated; untested BT classes are not claimed qualified. Boot/USB topology tests need both drive and four-input cases; output expiry still conflicts with persistent LEDs. |
+| 8 — platform | Used the dated primary-source inventory in §6 as the unchanged platform baseline (RP2350 RP-008373-DS Release 9 incl. errata, Arm PL022 DDI 0194H, CM4 RP-008168-DS Release 4, display RP-010430-MM Oct 2026, TI SLOS581J Aug 2023). Rechecked the [CM4 publisher datasheet](https://pip.raspberrypi.com/documents/RP-008168-DS-cm4-datasheet.pdf) for nBOOT low within 2 ms of +5 V rising. That timing is an input to, not evidence for, the carrier circuit. R55 supports four-port/xHCI/PCIe capabilities only; no VIA electrical datasheet, reference design or standalone firmware/rights evidence reviewed. No different MCU/AP is selected. GPIO/PIO/DMA/USB counts do not prove mux, A4 mitigation, XIP/IRQ latency, rail behaviour, DSI routing, off-state isolation or firmware provisioning. |
+| 9 — completeness | Checked affected acceptance rows against changed authority, persistence through update/migration and release/licence requirements. SAD-OPEN-021 still names hub mechanical design as its blocked activity; fixture for enclosure, vent/fan, antenna and thermal evidence is still due. SAD-OPEN-003's past decision is not component qualification. Unresolved criteria and release/measurements below remain open. |
+
+### 7.5 New or remaining discrepancies and proposed solutions
+
+New entries are Reviewer remarks, **unanswered and unresolved**. Proposals below
+do not amend the specifications or authorize a correction.
+
+| ID / severity / category | Evidence and locations | Proposed solution; earliest activity blocked |
+|---|---|---|
+| RR-002-26 / S1 / Correction | HLP §3 allows reset up to 100 ms after NO_OWNER, unless another state has arrived. Between the reply and assertion the NC can auto-arm; NOTIFY can be delayed/lost. ICD-LINK-001's default-off pull and 5 ms filter do not stop a powered hung AP pin held asserted. | Bind reset authorization atomically to the NC ownership state, interlock auto-selection and arming until it expires, and qualify the powered-hang case without relying on AP code. If it cannot be guaranteed, keep the line disabled and return the physical-service option to Owner. Blocks enabling NC_RESET. |
+| RR-002-27 / S1 / Correction | PS §6 mandates install-before-INPUT-OK and inhibit-before-REVOKE-OK. Annex J's early OK does not show leaf installation or inhibition. PS and SAD normally interpret OK as confirmed revoke, and no distinct wire signal tells the hub to take the uncertain side of the guard or whether an in-flight leaf can still present old input. | Define an authoritative PS/Annex J acceptance contract and distinguish gateway acceptance from confirmed neutralisation; until proven, use the conservative uncertain-ownership guard for unconfirmed revoke. Specify late-leaf fencing and reconcile timing criteria with SRS-PERF-001/006. Measure all ports, queued endpoints, skew and broken/late/missing forwarding independently. Blocks original Xbox attachment and qualification. |
+| RR-002-28 / S2 / Correction | HLP-V-002 uses 50 ms + 2 ms for four source faults without defining the last eligible STATE/producer observation, dispatch or real clock tolerance. A positive producer confirmation can still qualify a transmission after producer failure. READ_NETWORK_STATE's transition result is consumed on read; a lost reply and new session can erase it before the AP receives it. An early return cannot tell whether a transition is still being resolved. | Define timestamp/budget origins and a bounded test for each source fault; add pending and replayable transition outcome tied to an acknowledged identity, prohibiting live/reissue until reconciled. Blocks armed gameplay and transition acceptance (RR-002-01/03). |
+| RR-002-29 / S2 / Correction | HLP-TRN-002/§8: a new complete sample can arrive just after a max STATE starts, then require another max STATE; 198 + 20 + 198 = 416 µs before overhead. Periodic freshness traffic also produces STATE. The suggested reduction of non-STATE content cannot remove this path. HLP uses a maximum criterion for SRS-PERF-004's 4 ms percentile requirement. | Specify and verify admission, coalescing/fragmentation or provable STATE arrival/sizes that bound **both** adjacent transfers and sample age without starving DEVICE/commands; reconcile 4 ms percentile/report-max separately from profile ceiling. If impossible, return allocations to Owner. Blocks Linux/SPI scheduling freeze. |
+| RR-002-30 / S2 / Correction | HLP-FRM-001 sequence filtering precedes payload/epoch checks. If an NC restarts at sequence 0 while the AP last accepted 100, generic filtering rejects the first HELLO as old, unless the §4 sequence-reference sentence implicitly exempts it. Exempting all CRC-valid HELLOs allows a delayed old epoch with a different value to be mistaken for another restart. FRM-004 requires an announcement, but FRM-005 bootstrap is unconditional only while the AP is not UP. A new NC and still-UP AP need explicit first exchange/recovery rules. | Define early HELLO validation and sequence reset once a fresh challenge/echo is proven; reject stale epochs and define transferable bootstrap and one-sided UP/LOST recovery. Specify the sequence/cache reset boundary, DEVICE-before-live ordering and bounded handshake test under sustained input. Blocks interoperable restart and version negotiation. |
+| RR-002-31 / S2 / Correction | HLP-TRN-004 can abandon before the Owner's completion-bound-plus-150 ms deadline when three retries receive no response. TRN-006 compares exact *argument* bytes, not necessarily opcode; two zero-argument commands with the same ID could alias. The rule only mentions in-flight/cached ID, not a stale ID with a newer sequence after cache replacement. HELLO's epoch lifetime also conflicts with rekey without endpoint restart. | Bind ID to the complete command identity, reject stale IDs (retain a high-water mark with an explicit BUSY rule), define abandoned in-flight work and retry windows, and coordinate rekey and reconciliation without ID reuse. Blocks retry and persistent-command clients. |
+| RR-002-32 / S2 / Correction | HLP §7.4 persists target slot/version/digest, but 0x33 returns no digest/activation ID or last target slot; a previous successful activation and a failed new request for another image with the same version are indistinguishable by version alone. ACTIVATE resets on delivered OK or after 100 ms *if no transfer occurs*; transfers carrying a truncated or undelivered reply are not clearly covered. | Expose durable activation identity and target/running identity sufficient for the AP to reconcile that request, define commit/reset linearisation and a bounded fallback even if transfers occur without a valid reply, and keep physical enable/rollback tests. Blocks NC update availability. |
+| RR-002-33 / S2 / Correction | PS §§8/8.1 issues a live-snapshot token already WORKING for up to 2 s and CLOSE refuses WORKING; HLP §7.8 calls OPEN abortable and export never delays automatic selection. A lost OPEN reply can leave no known token to QUERY/CLOSE, and after AP return STATE `detail` expects the client to name an operation despite a potentially unknown token. | Define NC ownership of the PS exchange and durable/recoverable operation identity, including unknown-token, WORKING live snapshots, reset, timeout and terminal cleanup. Reconcile selection precedence with the PS ARM/maintenance preconditions and preserve unrelated adapters. Blocks concurrent export and maintenance arbitration. |
+| RR-002-34 / S2 / Correction | ICD-PWR-001 budgets 36 W across a 10.8–13.2 V range; 36 W at 10.8 V requires 3.33 A vs ICD-VER-025's 3 A. ICD permits NET_PWR to shut down safely under a 5 V fault, but V-025 asks for it never to leave the transceiver range. Ten minutes of reverse polarity/20 V is not proof of indefinite survival. | Bound current and power at each input voltage with margin; define safe off, no backfeed/drive while off, and recovery acceptance; support indefinite fault claims with steady-state/ratings analysis plus bounded thermal tests. Blocks supply/converter qualification. |
+| RR-002-35 / S2 / Correction | SAD §8 initial 8 GB eMMC partitions sum to >8 GB without reserve. Trial-commit test also needs a recorded health interval and defined conditions for a successful trial when no controller/console is available. | Budget against measured usable bytes of supported SKU including boot metadata, filesystems, update/staging and reserve; define boot-health vs external readiness and fault-test commit and rollback. Blocks eMMC layout/boot qualification. |
+| RR-002-36 / S2 / Correction | HLP §7.7 requires AP expiry since NC fetched the PS event with no age, remaining duration or timestamp on wire. PS kind 5 sets persistent keyboard LEDs with duration 0, making every positive-age LED event expired under a literal duration rule. | Specify a timed-effect lifetime representation or a proven bounded age at handoff with remaining duration; exempt persistent state from timed expiry and fence by binding/session/owner and generation, including lost STOP and service restart. Blocks feedback enablement. |
+| RR-002-37 / S2 / Correction | HLP-STA-003 at ±1% allows a local 50 ms to expire at 49.505–50.505 ms before dispatch; adding 1 ms gives up to 51.505 ms. Raising the local threshold to 50.5 ms to enforce the lower bound gives up to 52.010 ms with a 1 ms check. SAD-057 and SRS-V-016 still demand loss within 50 ms. HLP-FRM-001 cannot inspect `length` for a 1–5 byte sync-prefixed transfer; invalid sync is uncounted even if caused by corruption. FRM-004 and TRN-003 disagree on which cut-short messages are resent unless the transport exception is explicit. | Allocate one real-time loss/dispatch bound with a calibrated/tighter timebase and sufficient check budget, flow it to SRS/SAD and account separately for ≤2 ms to adapter. Define short-header checks, intentional no-message vs observable corruption, and permitted retry/replacement cases; align test counters accordingly. Blocks liveness and link fault conformance. |
+| RR-002-38 / S2 / Correction | **Inherited**, identical at both commits: PS §5 kind-0 CAPS layout is 27 bytes including kind/index; Appendix A response is 28. Its CRC and COBS are valid, which explains why both existing fixtures accept it. | Resolve against the schema owner and independently encode a corrected vector from named fields; keep minor-version compatibility explicit. Blocks PS codec acceptance, not evidence of a CAPS kind-6 regression. |
+| RR-002-39 / S4 / Correction | RVP amended without a dated change-history row despite its Phase 2 rule; HLP §7 HEARTBEAT direction/length cells swapped relative to §7.6. SAD-OPEN-003's closed status does not point to the new primary-evidence gate in SAD-059. | Bring process history and table labels into alignment; link the recorded VL805 choice to its open evidence gate without reopening the choice. Blocks Phase 2 closure. |
+| RR-002-40 / S3 / Correction | SRS-V-017 disallows transfers in a no-new-input window other than heartbeat/refresh even if DATA_READY or a repair cause exists (HLP-TRN-001); it also requires all corruption counted, inconsistent with the no-sync rule. HLP-V-003 names a maximum; HLP §8 extends a maximum pass criterion to SRS's end-to-end percentile. | Define idle fixture preconditions and an explicit permitted-cause list, align corruption expectations with observable fault classes and separate allocation maxima from end-to-end percentile/reporting. Blocks verification-matrix sign-off. |
+
+### 7.6 Exit criteria and permission to proceed
+
+1. **No open S1 for activity about to start — not met for gated activities.**
+   Do not begin armed HLP play, enable NC_RESET for a hub that could own a console,
+   enable operational route/owner transitions, or attach the Xbox adapter to an
+   original console. All four original S1 evidence gates are open and their
+   desk issues are not closed. Inherited electrical gates block other original
+   hardware attachments as applicable. RPN-RVP §9 separately requires a full
+   review before first attachment to a new adapter/hub design.
+2. **No unanswered remark — not met.** All 25 original remarks were answered
+   (8 specification corrections verified, 9 incomplete, 8 contradicted).
+   RR-002-26..40 are unanswered. Their presence does not alter the original
+   Owner dispositions.
+3. **Every deferred remark has an owner and blocked activity — met for the
+   existing carry-forward.** No formal REVIEW-002 Owner Defer; §5's carried
+   items remain with the project owner. In addition to the per-remark table:
+   commissioning UID/entropy, address persistence and physical-enable tests
+   gate commissioning conformance (SRS-V-013); all-port specialised modes and
+   multi-console isolation gate the corresponding console/installation
+   qualification (SRS-V-009/011, ICD-VER-010..016/022/026/030); thermal,
+   enclosure, antenna, fan and installation evidence gate mechanical freeze
+   (SAD-OPEN-021/PROTO-007); cadence/signal margin and full-power safety gate
+   bus/hub conformance (SAD-PROTO-004/005/007, ICD-VER-012/017/020/024/025/027/031).
+   No new deferral granted by the Reviewer.
+4. **Phase 2 and Phase 4 pass — not met.** Link and codec fixtures pass in their
+   applicable configurations, but document-control/consistency, semantic size,
+   timer, HLP scheduling and eMMC capacity checks have unresolved discrepancies.
+
+**May proceed:** desk analysis, non-driving simulation, fixture design and isolated
+bench work that does not assume the disputed interfaces or require original-hardware
+attachment. Evidence requests such as obtaining controlled VIA documents and
+preparing a licence inventory can proceed. **May not proceed to sign-off:** affected
+implementation freezes, electrical/ownership enablement, original-hardware
+connections, update/feedback qualification and release activities identified above.
+No unrun test is passed. Only this review addendum and its supplemental checker
+were added to the working tree; no specification, PDF or commit was made in this
+re-review. The Reviewer stops here.
